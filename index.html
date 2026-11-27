@@ -26,66 +26,6 @@
 <canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
 
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
-  <!-- مقاتل كوني أصلي: SVG محلي بالكامل، بلا صور أو شعارات خارجية. -->
-  <symbol id="cosmic-fighter" viewBox="0 0 320 400">
-    <defs>
-      <radialGradient id="cf-aura" cx="50%" cy="48%" r="52%">
-        <stop offset="0" stop-color="#ff3d6e" stop-opacity=".72"/>
-        <stop offset=".42" stop-color="#a855f7" stop-opacity=".3"/>
-        <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="cf-energy" x1="0" y1="0" x2="1" y2="1">
-        <stop stop-color="#ff2d55"/>
-        <stop offset=".5" stop-color="#f472b6"/>
-        <stop offset="1" stop-color="#a855f7"/>
-      </linearGradient>
-      <linearGradient id="cf-armor" x1="0" y1="0" x2="0" y2="1">
-        <stop stop-color="#2b1b54"/>
-        <stop offset=".55" stop-color="#120c2e"/>
-        <stop offset="1" stop-color="#070514"/>
-      </linearGradient>
-      <linearGradient id="cf-hair" x1="0" y1="0" x2="1" y2="1">
-        <stop stop-color="#fff1f4"/>
-        <stop offset=".5" stop-color="#f0abfc"/>
-        <stop offset="1" stop-color="#a855f7"/>
-      </linearGradient>
-      <linearGradient id="cf-face" x1="0" y1="0" x2="0" y2="1">
-        <stop stop-color="#3b205e"/>
-        <stop offset="1" stop-color="#150a2e"/>
-      </linearGradient>
-      <filter id="cf-blur" x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="12"/>
-      </filter>
-      <filter id="cf-glow" x="-60%" y="-60%" width="220%" height="220%">
-        <feGaussianBlur stdDeviation="2.6" result="b"/>
-        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-      </filter>
-    </defs>
-    <ellipse cx="160" cy="206" rx="138" ry="168" fill="url(#cf-aura)" filter="url(#cf-blur)"/>
-    <g fill="none" stroke="url(#cf-energy)" stroke-width="2" opacity=".72">
-      <ellipse cx="160" cy="204" rx="118" ry="150" transform="rotate(-14 160 204)" stroke-dasharray="6 18"/>
-      <ellipse cx="160" cy="204" rx="96" ry="128" transform="rotate(22 160 204)" stroke-dasharray="3 22" opacity=".6"/>
-      <path d="M44 258C20 196 46 126 96 92M276 258c24-62-2-132-52-166" stroke-linecap="round" opacity=".5"/>
-    </g>
-    <g fill="url(#cf-energy)" opacity=".9">
-      <circle cx="46" cy="112" r="3"/><circle cx="274" cy="138" r="4"/>
-      <circle cx="68" cy="300" r="2.5"/><circle cx="256" cy="314" r="3"/>
-      <circle cx="160" cy="34" r="2.5"/><circle cx="292" cy="224" r="2"/>
-    </g>
-    <path d="M108 172 58 348l54-30 48 52 48-52 54 30-50-176z" fill="url(#cf-armor)" opacity=".88"/>
-    <path d="M112 184h96l24 118H88z" fill="url(#cf-armor)" stroke="url(#cf-energy)" stroke-width="2"/>
-    <path d="M112 196l48 18 48-18-8 54-40 20-40-20z" fill="#241344" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>
-    <path d="M124 212l36 10 36-10M128 230l32 8 32-8M132 248l28 7 28-7" fill="none" stroke="#fb7185" stroke-width="2" opacity=".7"/>
-    <path d="M112 188 70 224 52 306l28 8 28-72 36-32zM208 188l42 36 18 82-28 8-28-72-36-32z" fill="url(#cf-armor)" stroke="url(#cf-energy)" stroke-width="2"/>
-    <path d="M56 302c-4 16-2 30 4 42l24-8-4-38zM264 302c4 16 2 30-4 42l-24-8 4-38z" fill="#1c1038" stroke="#f472b6" stroke-width="1.5"/>
-    <path d="M126 296h68l16 74h-38l-10-40-10 40h-38z" fill="#150c2d" stroke="url(#cf-energy)" stroke-width="2"/>
-    <path d="M130 92h60l12 42-18 34h-48l-18-34z" fill="url(#cf-face)" stroke="url(#cf-energy)" stroke-width="2"/>
-    <path d="M120 108 96 66l34 20 8-40 16 30 22-36 6 44 34-18-24 42-12 18-8-26-10 24-12-24-10 24z" fill="url(#cf-hair)" stroke="#fbcfe8" stroke-width="1.5"/>
-    <path d="M112 104l16 16M208 104l-16 16M160 50v28" fill="none" stroke="#fff1f4" stroke-width="2" opacity=".7"/>
-    <path d="M136 128h18l-6 6h-8zM166 128h18l-4 6h-8z" fill="#ff2d55" filter="url(#cf-glow)"/>
-    <path d="M150 154q10 6 20 0" fill="none" stroke="#f9a8d4" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M104 178 78 146M216 178l26-32" fill="none" stroke="url(#cf-energy)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-  </symbol>
   <symbol id="i-logo" viewBox="0 0 48 48">
     <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#logo-grad)"/>
     <rect x="12" y="13" width="8" height="18" rx="2.4" fill="#0B1026"/>
@@ -182,9 +122,6 @@
         <span class="hero-star star-one"></span>
         <span class="hero-star star-two"></span>
         <span class="hero-star star-three"></span>
-        <svg class="hero-fighter" viewBox="0 0 320 400">
-          <use href="#cosmic-fighter"></use>
-        </svg>
       </div>
     </div>
   </section>
