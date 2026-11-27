@@ -32,7 +32,6 @@ import {
   probeOllama
 } from './ai.js';
 import { buildSlides, getSlideNarration } from './slides.js';
-import { startBackground3D } from './background3d.js';
 import { SlideRenderer } from './renderer.js';
 import { TTSManager } from './tts.js';
 import { getRecordingSupport, VideoRecorder } from './recorder.js';
@@ -135,7 +134,6 @@ function updateSourceLink() {
 /* ------------------------------------------------------------------ */
 
 const ELEMENT_IDS = [
-  'bg-3d',
   'bg-video',
   'setup-panel',
   'theme-toggle',
@@ -309,7 +307,6 @@ const state = {
   videoUrl: null,
   videoFileName: '',
   autoVideo: false,
-  background3d: null,
   history: [],
   waitingWorker: null,
   reloading: false,
@@ -370,7 +367,7 @@ function applyTheme(theme, { fromInit = false } = {}) {
   state.theme = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = state.theme;
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute('content', state.theme === 'light' ? '#F1F5F9' : '#0B1026');
+  if (themeColor) themeColor.setAttribute('content', state.theme === 'light' ? '#F8F3FB' : '#060511');
   if (dom.themeToggle) {
     dom.themeToggle.setAttribute('aria-pressed', String(state.theme === 'light'));
     dom.themeToggle.setAttribute('aria-label', state.theme === 'light' ? 'تفعيل المظهر الداكن' : 'تفعيل المظهر النهاري');
@@ -380,7 +377,6 @@ function applyTheme(theme, { fromInit = false } = {}) {
     state.renderer.setTheme(state.theme);
     state.renderer.drawAt(state.previewTime);
   }
-  state.background3d?.refresh?.();
 }
 
 function clearTilt(node) {
@@ -409,7 +405,6 @@ function setupBackgroundVideo() {
 }
 
 function setupInterface3D() {
-  state.background3d = startBackground3D(dom.bg3d, { reducedMotion: state.reducedMotion });
   if (state.reducedMotion) return;
 
   const selector = '.panel, .hero-card, .video-frame, .history-item, .mode-tab';
@@ -2192,8 +2187,6 @@ function bindEvents() {
   motionQuery?.addEventListener?.('change', (event) => {
     state.reducedMotion = event.matches;
     state.renderer.setReducedMotion(state.reducedMotion);
-    state.background3d?.setReducedMotion?.(state.reducedMotion);
-
   });
 
   window.addEventListener('online', () => {

@@ -8,7 +8,7 @@
 <meta name="description" content="مُحاضرة: حوّل ملف PDF إلى ملخص وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.">
 <meta name="app-version" content="1.0.0">
 <meta name="app-env" content="prod">
-<meta name="build-hash" content="48e26a98ab">
+<meta name="build-hash" content="b2d5e5a399">
 <meta name="pdf-worker" content="assets/js/pdf-worker.7f4519e880.js">
 <meta name="repo-url" content="https://github.com/danteiraq/muhadara">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://text.pollinations.ai https://api.soundoftext.com https://files.soundoftext.com http://localhost:* http://127.0.0.1:* https:; media-src 'self' blob: https://files.soundoftext.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
@@ -16,14 +16,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="assets/css/styles.474b34320b.css">
+<link rel="stylesheet" href="assets/css/styles.8e58c41c4f.css">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
 <video class="bg-video" id="bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
   <source src="assets/garou-background.mp4" type="video/mp4">
 </video>
-<canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
 
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-logo" viewBox="0 0 48 48">
@@ -117,8 +116,6 @@
     <div class="hero-card" aria-hidden="true">
       <div class="hero-art">
         <div class="hero-nebula"></div>
-        <div class="hero-orbit orbit-one"></div>
-        <div class="hero-orbit orbit-two"></div>
         <span class="hero-star star-one"></span>
         <span class="hero-star star-two"></span>
         <span class="hero-star star-three"></span>
@@ -522,8 +519,8 @@
     <h3>شرح الأستاذ بالذكاء الاصطناعي وOllama</h3>
     <p>زر «شرح الأستاذ + فيديو» يولّد شرحاً جامعياً كاملاً عبر المحرك المختار (السحابي افتراضياً أو Ollama بعد إدخال رابطه)، ويجهّز نص تعليق لكل شريحة، ثم يفتح تبويب الفيديو مع التعليق جاهزاً. اضغط «بدء التسجيل» واختر «صوت التبويب» مع تفعيل مشاركة الصوت ليظهر الصوت داخل الملف. يمكنك تنزيل «نص التعليق» من تبويب الفيديو.</p>
     <p>لعمل Ollama من GitHub Pages: افتح خدمتك عبر رابط HTTPS عام (مثل Cloudflare Tunnel) وضع الرابط في الحقل المخصص؛ لا يمكن لصفحة HTTPS الاتصال بـ <code>http://localhost</code>. ولعمله محلياً افتح الموقع على <code>http://localhost</code> وشغّل <code>ollama serve</code> مع ضبط <code>OLLAMA_ORIGINS</code>. النص المستخرج يُرسل إلى الخادم الذي تحدده فقط، ولا يُرسل ملف PDF.</p>
-    <h3>المشهد ثلاثي الأبعاد</h3>
-    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية، مع كرة سلكية وشبكة منظور تتفاعل مع حركة المؤشر، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
+    <h3>الهوية البصرية</h3>
+    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية ونجوم دقيقة، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
     <h3 id="help-privacy">الخصوصية</h3>
     <p>لا يوجد خادم للتطبيق. ملف PDF لا يغادر جهازك أبداً. المحرك السحابي وOllama والتعليق السحابي اختيارية وتطلب موافقة صريحة قبل إرسال النص.</p>
     <h3>التعليق الصوتي والتسجيل</h3>
@@ -554,6 +551,6 @@
   <div class="noscript">يحتاج «مُحاضرة» إلى JavaScript لمعالجة الملفات داخل متصفحك. يُرجى تفعيله ثم إعادة تحميل الصفحة.</div>
 </noscript>
 
-<script type="module" src="assets/js/app.b614ee5ea4.js"></script>
+<script type="module" src="assets/js/app.e6dff7a2ec.js"></script>
 </body>
 </html>

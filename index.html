@@ -23,7 +23,6 @@
 <video class="bg-video" id="bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
   <source src="assets/garou-background.mp4" type="video/mp4">
 </video>
-<canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
 
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-logo" viewBox="0 0 48 48">
@@ -117,8 +116,6 @@
     <div class="hero-card" aria-hidden="true">
       <div class="hero-art">
         <div class="hero-nebula"></div>
-        <div class="hero-orbit orbit-one"></div>
-        <div class="hero-orbit orbit-two"></div>
         <span class="hero-star star-one"></span>
         <span class="hero-star star-two"></span>
         <span class="hero-star star-three"></span>
@@ -522,8 +519,8 @@
     <h3>شرح الأستاذ بالذكاء الاصطناعي وOllama</h3>
     <p>زر «شرح الأستاذ + فيديو» يولّد شرحاً جامعياً كاملاً عبر المحرك المختار (السحابي افتراضياً أو Ollama بعد إدخال رابطه)، ويجهّز نص تعليق لكل شريحة، ثم يفتح تبويب الفيديو مع التعليق جاهزاً. اضغط «بدء التسجيل» واختر «صوت التبويب» مع تفعيل مشاركة الصوت ليظهر الصوت داخل الملف. يمكنك تنزيل «نص التعليق» من تبويب الفيديو.</p>
     <p>لعمل Ollama من GitHub Pages: افتح خدمتك عبر رابط HTTPS عام (مثل Cloudflare Tunnel) وضع الرابط في الحقل المخصص؛ لا يمكن لصفحة HTTPS الاتصال بـ <code>http://localhost</code>. ولعمله محلياً افتح الموقع على <code>http://localhost</code> وشغّل <code>ollama serve</code> مع ضبط <code>OLLAMA_ORIGINS</code>. النص المستخرج يُرسل إلى الخادم الذي تحدده فقط، ولا يُرسل ملف PDF.</p>
-    <h3>المشهد ثلاثي الأبعاد</h3>
-    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية، مع كرة سلكية وشبكة منظور تتفاعل مع حركة المؤشر، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
+    <h3>الهوية البصرية</h3>
+    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية ونجوم دقيقة، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
     <h3 id="help-privacy">الخصوصية</h3>
     <p>لا يوجد خادم للتطبيق. ملف PDF لا يغادر جهازك أبداً. المحرك السحابي وOllama والتعليق السحابي اختيارية وتطلب موافقة صريحة قبل إرسال النص.</p>
     <h3>التعليق الصوتي والتسجيل</h3>

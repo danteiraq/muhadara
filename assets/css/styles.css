@@ -168,21 +168,6 @@ html[data-theme="light"] body::after {
   filter: saturate(1.12) contrast(1.04);
 }
 
-/* خلفية Canvas تظل احتياطية خفيفة إن تعذّر تشغيل الفيديو. */
-.bg-3d {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.28;
-}
-
-html[data-theme="light"] .bg-3d {
-  opacity: 0.58;
-}
-
 h1,
 h2,
 h3,
@@ -556,28 +541,6 @@ html[data-theme="light"] #theme-toggle .icon-moon {
   z-index: -2;
 }
 
-.hero-orbit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  border: 1px solid rgba(240, 171, 252, 0.34);
-  border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(-18deg);
-  box-shadow: 0 0 28px rgba(255, 61, 110, 0.22), inset 0 0 22px rgba(168, 85, 247, 0.18);
-  animation: hero-orbit 18s linear infinite;
-  z-index: -1;
-}
-
-.orbit-one { width: 78%; height: 84%; }
-.orbit-two {
-  width: 60%;
-  height: 68%;
-  border-style: dashed;
-  border-color: rgba(255, 61, 110, 0.3);
-  animation-direction: reverse;
-  animation-duration: 24s;
-}
-
 .hero-star {
   position: absolute;
   width: 4px;
@@ -595,11 +558,6 @@ html[data-theme="light"] #theme-toggle .icon-moon {
 @keyframes hero-aura {
   from { transform: scale(0.94); opacity: 0.76; }
   to { transform: scale(1.06); opacity: 1; }
-}
-
-@keyframes hero-orbit {
-  from { transform: translate(-50%, -50%) rotate(-18deg); }
-  to { transform: translate(-50%, -50%) rotate(342deg); }
 }
 
 @keyframes hero-twinkle {
@@ -2531,7 +2489,6 @@ kbd {
     transition-duration: 0.001ms !important;
   }
   .hero-nebula,
-  .hero-orbit,
   .hero-star { animation: none !important; }
 }
 
