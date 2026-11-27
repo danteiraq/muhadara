@@ -449,6 +449,12 @@ export const settings = {
   set narration(value) {
     saveSetting(STORAGE_KEYS.narration, value);
   },
+  get aiLanguage() {
+    return loadSetting(STORAGE_KEYS.aiLanguage, 'iraqi');
+  },
+  set aiLanguage(value) {
+    saveSetting(STORAGE_KEYS.aiLanguage, value);
+  },
 };
 
 /* ------------------------------------------------------------------ */

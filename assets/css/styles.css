@@ -1052,6 +1052,148 @@ html[data-theme="light"] #theme-toggle .icon-moon {
   min-height: 2.4em;
 }
 
+.consent-panel {
+  margin-top: 4px;
+  padding: 11px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  border-radius: 14px;
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.consent-panel[hidden] {
+  display: none;
+}
+
+.consent-row {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
+.consent-row input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  accent-color: var(--warn);
+}
+
+.consent-panel .option-hint {
+  min-height: 0;
+  margin-top: 6px;
+}
+
+.input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.color-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel-subtitle {
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.backend-panel,
+.translation-panel {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.backend-panel[hidden],
+.translation-panel[hidden],
+.result-tab[hidden] {
+  display: none;
+}
+
+.backend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+}
+
+.backend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.translation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.translation-grid .field select,
+.translation-grid .field input {
+  width: 100%;
+}
+
+.color-input {
+  width: 100%;
+  height: 42px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.translation-panel .consent-row {
+  margin-top: 10px;
+}
+
+.translation-result {
+  display: grid;
+  gap: 12px;
+}
+
+.doc-answers li {
+  display: grid;
+  gap: 4px;
+}
+
+.doc-answer-explanation {
+  color: var(--muted);
+  font-size: 0.86em;
+  line-height: 1.7;
+}
+
+@media (max-width: 620px) {
+  .backend-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .backend-row .input {
+    grid-column: 1 / -1;
+  }
+}
+
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;

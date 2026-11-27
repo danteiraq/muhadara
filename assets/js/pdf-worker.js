@@ -83,6 +83,26 @@ function textContentToText(content) {
     .join('\n');
 }
 
+/** عناصر النص مع مواضعها، لوضع ترجمة PDF الذي يحافظ على التخطيط. */
+function textContentToLayoutItems(content) {
+  const items = [];
+  for (const item of content?.items || []) {
+    const text = String(item?.str || '');
+    if (!text.trim()) continue;
+    const transform = Array.isArray(item.transform) ? item.transform : [1, 0, 0, 1, 0, 0];
+    const fontSize = Math.max(1, Math.abs(Number(transform[3]) || 0), 6);
+    items.push({
+      text,
+      x: Number(transform[4]) || 0,
+      y: Number(transform[5]) || 0,
+      width: Math.max(0, Math.abs(Number(item.width) || 0)),
+      height: Math.max(fontSize, Math.abs(Number(item.height) || 0)),
+      fontSize
+    });
+  }
+  return items;
+}
+
 async function getMetadata(doc) {
   try {
     const meta = await doc.getMetadata();
@@ -184,6 +204,49 @@ async function handleExtract(id, buffer, from, to) {
   }
 }
 
+async function handleLayout(id, buffer, from, to) {
+  const lib = await loadPdfjs();
+  const doc = await openDocument(lib, buffer);
+  const total = doc.numPages;
+  const start = Math.max(1, Math.min(total, Number(from) || 1));
+  const end = Math.max(start, Math.min(total, Number(to) || total));
+  const pages = [];
+  try {
+    for (let pageNumber = start; pageNumber <= end; pageNumber += 1) {
+      let pageData = { page: pageNumber, width: 0, height: 0, items: [] };
+      try {
+        const page = await doc.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent({
+          includeMarkedContent: false,
+          disableNormalization: false
+        });
+        pageData = {
+          page: pageNumber,
+          width: viewport.width,
+          height: viewport.height,
+          items: textContentToLayoutItems(content)
+        };
+        page.cleanup();
+      } catch {
+        /* صفحة بلا نص قابل للقراءة */
+      }
+      pages.push(pageData);
+      self.postMessage({
+        id,
+        ok: true,
+        type: 'progress',
+        phase: 'layout',
+        page: pageNumber,
+        total
+      });
+    }
+    self.postMessage({ id, ok: true, type: 'layout', numPages: total, pages });
+  } finally {
+    await doc.destroy().catch(() => {});
+  }
+}
+
 self.addEventListener('message', async (event) => {
   const data = event.data || {};
   const { id, type, buffer, from, to } = data;
@@ -193,6 +256,8 @@ self.addEventListener('message', async (event) => {
       await handleInspect(id, buffer);
     } else if (type === 'extract') {
       await handleExtract(id, buffer, from, to);
+    } else if (type === 'layout') {
+      await handleLayout(id, buffer, from, to);
     } else {
       self.postMessage({ id, ok: false, error: { code: 'PDF_FAILED', name: 'Error', message: 'UNKNOWN_TASK' } });
     }

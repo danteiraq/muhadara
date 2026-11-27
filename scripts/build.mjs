@@ -70,8 +70,65 @@ function injectRepoUrl(html) {
   const server = (process.env.GITHUB_SERVER_URL || 'https://github.com').replace(/\/+$/, '');
   const value = repo ? `${server}/${repo}` : '';
   return html.replace(/(<meta name="repo-url" content=")[^"]*(">)/, (_, prefix, suffix) =>
-    `${prefix}${value}${suffix}`
+    `${prefix}${escapeAttribute(value)}${suffix}`
   );
+}
+
+function escapeAttribute(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * رابط الخادم يُحقن من متغير البيئة API_BASE_URL عند البناء، في ميتا خاصة
+ * وفي connect-src؛ المستخدم يستطيع تغييره لاحقاً من لوحة الإعدادات.
+ * لا تُحقن أي مفاتيح API في الواجهة أبداً.
+ */
+function buildCsp(apiBase) {
+  let configuredOrigin = '';
+  try {
+    configuredOrigin = apiBase ? new URL(apiBase).origin : '';
+  } catch {
+    configuredOrigin = '';
+  }
+  const connect = [
+    "'self'",
+    ...(configuredOrigin ? [configuredOrigin] : []),
+    'https:',
+    'http://localhost:8787',
+    'http://127.0.0.1:8787',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173'
+  ];
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src ${connect.join(' ')}`,
+    "media-src 'self' blob: data:",
+    "worker-src 'self' blob:",
+    "frame-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "manifest-src 'self'"
+  ].join('; ');
+}
+
+function injectApiBase(html) {
+  const apiBase = String(process.env.API_BASE_URL || process.env.MUHADARA_API_BASE || '').replace(/\/+$/, '');
+  return html
+    .replace(/(<meta name="api-base" content=")[^"]*(">)/, (_, prefix, suffix) =>
+      `${prefix}${escapeAttribute(apiBase)}${suffix}`
+    )
+    .replace(/(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)/, (_, prefix, suffix) =>
+      `${prefix}${escapeAttribute(buildCsp(apiBase))}${suffix}`
+    );
 }
 
 async function walk(base, current = base, output = []) {
@@ -166,7 +223,7 @@ async function buildDev() {
   for (const name of ['index.html', 'manifest.webmanifest', 'sw.js']) {
     await copyFile(path.join(ROOT, name), path.join(DIST, name));
   }
-  const html = injectRepoUrl(await readFile(path.join(DIST, 'index.html'), 'utf8'));
+  const html = injectApiBase(injectRepoUrl(await readFile(path.join(DIST, 'index.html'), 'utf8')));
   await writeFile(path.join(DIST, 'index.html'), html, 'utf8');
   if (await exists(PATHS.nojekyll)) {
     await copyFile(PATHS.nojekyll, path.join(DIST, '.nojekyll'));
@@ -220,7 +277,7 @@ async function buildProd() {
   }
 
   let html = await readFile(PATHS.index, 'utf8');
-  html = injectRepoUrl(html)
+  html = injectApiBase(injectRepoUrl(html))
     .replace('href="assets/css/styles.css"', `href="${cssFile}"`)
     .replace('src="assets/js/app.js"', `src="${appFile}"`)
     .replace(

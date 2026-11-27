@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "مُحاضرة — تحويل ملفات PDF إلى ملخصات وشرائح تعليمية وفيديو بتعليق صوتي، بالكامل داخل المتصفح.",
+  "description": "مُحاضرة — واجهة عربية ثابتة لتحويل PDF إلى شرح وشرائح، مع خادم اختياري لـ Gemini والصوت العراقي والترجمة.",
   "engines": {
     "node": ">=20.11.0"
   },
@@ -16,6 +16,7 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "javascript-obfuscator": "^5.10.1",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "4.10.38"
   }
 }

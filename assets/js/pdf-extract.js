@@ -38,6 +38,11 @@ export class PdfExtractor {
     return this._run('extract', file, { from, to, onProgress, signal });
   }
 
+  /** مواضع النص لكل صفحة، تُستخدم فقط في وضع ترجمة PDF. */
+  async layout(file, { from, to, onProgress, signal } = {}) {
+    return this._run('layout', file, { from, to, onProgress, signal });
+  }
+
   async _run(type, file, { from, to, onProgress, signal } = {}) {
     if (!file) throw codedError('FILE_EMPTY');
     if (signal?.aborted) throw abortError();
@@ -106,6 +111,13 @@ export class PdfExtractor {
               numPages: data.numPages,
               pages: Array.isArray(data.pages) ? data.pages : [],
               meta: data.meta || {}
+            });
+            return;
+          }
+          if (data.type === 'layout') {
+            succeed({
+              numPages: data.numPages,
+              pages: Array.isArray(data.pages) ? data.pages : []
             });
           }
         });

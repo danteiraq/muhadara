@@ -9,7 +9,7 @@ export const APP = Object.freeze({
   version: '1.0.0',
   tagline: 'من ملف PDF إلى محاضرة تفاعلية',
   description:
-    'تطبيق عربي ثابت يقرأ PDF داخل المتصفح، ويبني ملخصاً وأسئلة وشرحاً استخراجياً، ويحفظ النتائج محلياً، وينطق التعليق بصوت المتصفح — بلا سحابة ولا خادم.',
+    'واجهة عربية ثابتة لرفع PDF وشرحه وترجمته. المعالجة الافتراضية محلية، وتُفعّل خدمات Gemini والصوت العراقي والترجمة اختيارياً عبر خادم منفصل بموافقة واضحة.',
   author: 'فريق مُحاضرة',
   repo: 'https://github.com/'
 });
@@ -37,6 +37,9 @@ export const TTS = Object.freeze({
 
 /** يتغيّر عند تغيير خوارزمية المحرك، فتُبطل الكاش القديم تلقائياً. */
 export const ENGINE_VERSION = 'extractive-local-v4-iraqi';
+
+/** نتيجة Gemini تُخزَّن بمفتاح مستقل، ولا تُستبدل بنتيجة المحرك المحلي. */
+export const AI_CACHE_VARIANT = 'gemini-v1';
 
 export const SLIDE = Object.freeze({
   width: 1920,
@@ -67,7 +70,8 @@ export const STORAGE_KEYS = Object.freeze({
   mode: 'muhadara.mode',
   motion: 'muhadara.motion',
   narration: 'muhadara.narration',
-  slideTheme: 'muhadara.slideTheme'
+  slideTheme: 'muhadara.slideTheme',
+  aiLanguage: 'muhadara.aiLanguage'
 });
 
 /**
@@ -168,12 +172,76 @@ export const MODES = Object.freeze([
     short: 'شرح عربي للنص',
     description: 'النص الإنجليزي يُشرح بالعربي العراقي؛ المحرك استخراجي وما يدّعي ترجمة حرفية.',
     icon: 'translate'
+  },
+  {
+    id: 'translatePdf',
+    label: 'ترجمة PDF',
+    short: 'ترجمة الملف',
+    description: 'وضع مستقل يُترجم النص مع الحفاظ على مواضعه قدر الإمكان، ويُنشئ ملف PDF قابل للتنزيل.',
+    icon: 'translate'
   }
 ]);
 
 export const MODE_MAP = Object.freeze(
   Object.fromEntries(MODES.map((mode) => [mode.id, mode]))
 );
+
+/** الواجهة لا تتصل بـ Hugging Face مباشرة؛ الخادم فقط يستخدم @gradio/client. */
+export const VOICE_SERVICE = Object.freeze({
+  space: 'oddadmix/lahgtna-chatterbox-demo',
+  endpoint: '/generate_tts_audio',
+  languageId: 'iq',
+  chunkChars: 700
+});
+
+export const API = Object.freeze({
+  storageKey: 'muhadara.apiBase',
+  timeoutMs: 180000,
+  translateBatch: 16,
+  healthTtlMs: 60000
+});
+
+export const AI_LANGUAGES = Object.freeze([
+  { id: 'iraqi', label: 'عراقية (الأساس)', description: 'الشرح كله باللهجة العراقية الواضحة.' },
+  { id: 'msa', label: 'عربية فصحى مبسّطة', description: 'شرح عربي فصيح بجمل قصيرة.' },
+  { id: 'en', label: 'English', description: 'شرح إنجليزي بسيط؛ استخدمه فقط إذا كنت تدرس المصطلحات بالإنجليزية.' }
+]);
+
+export const TRANSLATION_UNITS = Object.freeze([
+  { id: 'line', label: 'سطر بسطر' },
+  { id: 'word', label: 'كلمة بكلمة' },
+  { id: 'paragraph', label: 'فقرة بفقرة' }
+]);
+
+export const TRANSLATION_POSITIONS = Object.freeze([
+  { id: 'below', label: 'تحت النص الأصلي' },
+  { id: 'above', label: 'فوق النص الأصلي' },
+  { id: 'beside', label: 'بجانب النص الأصلي' },
+  { id: 'replace', label: 'بدل النص الأصلي' }
+]);
+
+export const TRANSLATION_ENGINES = Object.freeze([
+  { id: 'gemini', label: 'الذكاء الاصطناعي (Gemini)' },
+  { id: 'google', label: 'Google Translate' }
+]);
+
+export const TRANSLATION_TARGETS = Object.freeze([
+  { id: 'ar', label: 'العربية' },
+  { id: 'en', label: 'الإنجليزية' },
+  { id: 'fr', label: 'الفرنسية' },
+  { id: 'de', label: 'الألمانية' },
+  { id: 'es', label: 'الإسبانية' },
+  { id: 'tr', label: 'التركية' },
+  { id: 'ku', label: 'الكردية' },
+  { id: 'fa', label: 'الفارسية' }
+]);
+
+export const TRANSLATION_FONTS = Object.freeze([
+  { id: 'Noto Sans Arabic, Tahoma, Arial, sans-serif', label: 'Noto Sans / Tahoma' },
+  { id: 'Traditional Arabic, Tahoma, serif', label: 'Traditional Arabic' },
+  { id: 'Arial, sans-serif', label: 'Arial' },
+  { id: 'Times New Roman, serif', label: 'Times New Roman' }
+]);
 
 export const NARRATION_PROVIDERS = Object.freeze([
   {
@@ -185,6 +253,12 @@ export const NARRATION_PROVIDERS = Object.freeze([
     id: 'browser',
     label: 'صوت المتصفح',
     description: 'نطق فوري بالعربية عبر speechSynthesis؛ الصوت لا يُدمج داخل ملف WebM.'
+  },
+  {
+    id: 'server',
+    label: 'صوت عراقي عبر الخادم (بموافقة)',
+    description:
+      'الخادم يرسل نص الشرح إلى لهجتنا على Hugging Face ويولّد صوتاً عراقياً. يحتاج إنترنت وموافقتك؛ الصوت لا يُدمج داخل WebM.'
   },
   {
     id: 'none',
@@ -249,6 +323,14 @@ export const ERROR_MESSAGES = Object.freeze({
   TTS_UNSUPPORTED: 'نطق المتصفح غير متاح بهذا المتصفح. تقدر تنزّل نص الشرح بدل منه.',
   TTS_NO_VOICE: 'ما في صوت عربي مثبّت بالمتصفح؛ النطق ممكن يكون تقريبي.',
   TTS_FAILED: 'تعذّر تجهيز نطق الشرح. تقدر تنزّل نص الشرح.',
+  EXTERNAL_CONSENT: 'ما تفعّل الصوت العراقي حتى تؤكد موافقتك على إرسال نص الشرح إلى الخادم ثم إلى Hugging Face.',
+  EXTERNAL_FAILED: 'تعذّر توليد الصوت العراقي. الخدمة قد تكون نائمة أو مزدحمة؛ أعد المحاولة أو ارجع لصوت المتصفح.',
+  BACKEND_NOT_CONFIGURED: 'ما في خادم مربوط بهذا الموقع. افتح الإعدادات وأدخل رابط الخادم، أو استخدم المعالجة المحلية.',
+  BACKEND_UNREACHABLE: 'تعذّر الوصول إلى الخادم. تأكد من أنه شغال وأن رابطه صحيح، ثم أعد المحاولة.',
+  AI_FAILED: 'تعذّر الحصول على الشرح من Gemini. أعد المحاولة، أو استخدم المحرك المحلي.',
+  TRANSLATE_FAILED: 'تعذّرت الترجمة. أعد المحاولة، أو غيّر محرك الترجمة.',
+  TRANSLATE_CONSENT: 'فعّل الموافقة قبل إرسال نص الملف إلى خدمة الترجمة.',
+  TRANSLATE_NO_TEXT: 'ما في نص قابل للترجمة في النطاق المحدد. الملف قد يكون ممسوحاً ضوئياً.',
   REC_UNSUPPORTED: 'متصفحك لا يدعم تسجيل WebM عبر MediaRecorder. استخدم Chrome أو Edge أو Firefox حديثاً، أو حدّث المتصفح.',
   REC_FAILED: 'تعذّر إكمال تسجيل الفيديو. أعد المحاولة، وتأكد من بقاء التبويب مرئياً.',
   REC_CANCELLED: 'أُلغي التسجيل. لم يتم حفظ أي فيديو.',
@@ -263,7 +345,9 @@ export const ERROR_MESSAGES = Object.freeze({
 
 export const ENGINE_LABELS = Object.freeze({
   local: 'المحرك المحلي الاستخراجي',
-  cache: 'محلي (من التخزين)'
+  cache: 'محلي (من التخزين)',
+  gemini: 'Gemini عبر الخادم',
+  aiCache: 'Gemini (من التخزين المحلي)'
 });
 
 

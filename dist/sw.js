@@ -10,18 +10,18 @@
  *  - الطلبات السحابية (نصوص/تعليق صوتي): تمر عبر الشبكة فقط، ولا تُخزّن أبداً.
  */
 
-const CACHE_NAME = 'muhadara-b88d7de17d';
+const CACHE_NAME = 'muhadara-270b415f42';
 const PRECACHE = [
   
-  "./assets/css/styles.8e58c41c4f.css",
+  "./assets/css/styles.e5a2c50083.css",
 "./assets/garou-background.mp4",
 "./assets/icon-180.png",
 "./assets/icon-192.png",
 "./assets/icon-512.png",
 "./assets/icon-maskable-512.png",
 "./assets/icon.svg",
-"./assets/js/app.cb5db3a716.js",
-"./assets/js/pdf-worker.7f4519e880.js",
+"./assets/js/app.1e3234bfdf.js",
+"./assets/js/pdf-worker.7a5df93a88.js",
 "./assets/vendor/pdf.min.mjs",
 "./assets/vendor/pdf.worker.min.mjs",
 "./index.html",

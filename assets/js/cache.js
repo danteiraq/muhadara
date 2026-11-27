@@ -21,9 +21,9 @@ export async function extractionCacheKey(file, range) {
   return `extract:${ENGINE_VERSION}:${await hashCacheKey(meta)}`;
 }
 
-/** مفتاح المستند: تجزئة النص + الوضع + إصدار المحرك. */
-export async function documentCacheKey(text, mode) {
-  return `doc:${ENGINE_VERSION}:${String(mode || 'summary')}:${await hashCacheKey(text || '')}`;
+/** مفتاح المستند: تجزئة النص + الوضع + إصدار المحرك + نوع المحرك. */
+export async function documentCacheKey(text, mode, variant = 'local') {
+  return `doc:${ENGINE_VERSION}:${String(variant || 'local')}:${String(mode || 'summary')}:${await hashCacheKey(text || '')}`;
 }
 
 export async function loadCachedExtraction(key) {

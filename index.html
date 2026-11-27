@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#060511">
-<meta name="description" content="مُحاضرة: حوّل PDF إلى ملخص وأسئلة وشرح بالعربي العراقي داخل متصفحك، مع شرائح وفيديو WebM صامت ونطق عربي مباشر، بلا سحابة ولا رفع للملف.">
+<meta name="description" content="مُحاضرة: واجهة عربية لشرح PDF وترجمته، مع خادم اختياري لـ Gemini والصوت العراقي. المعالجة الافتراضية محلية، والخدمات الخارجية تعمل بموافقة صريحة.">
+<meta name="api-base" content="">
 <meta name="app-version" content="1.0.0">
 <meta name="app-env" content="dev">
 <meta name="build-hash" content="dev">
 <meta name="pdf-worker" content="assets/js/pdf-worker.js">
 <meta name="repo-url" content="">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:8787 http://localhost:4173 http://127.0.0.1:8787 http://127.0.0.1:4173; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <title>مُحاضرة — من ملف PDF إلى محاضرة تفاعلية</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -64,6 +65,7 @@
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8.5V3.8h10v4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="3.8" y="8.5" width="16.4" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 14h10v6.2H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 2.75h7L19 8.5v12.75H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 2.75V8.5h6M8.5 12.5h7M8.5 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-translate" viewBox="0 0 24 24"><path d="M3.5 5.5h8M7.5 5.5V4M6 9.5c.6 2.2 2 3.7 3.8 4.4M9 8.5c.8 2.5 2.7 4.6 5.5 5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m13 20 3.6-9 3.4 9M14.4 17h4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.2" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -187,13 +189,65 @@
         <div class="option-block">
           <span class="option-label">محرك المعالجة</span>
           <p class="option-hint" id="engine-hint">استخراجي محلي: يقرأ النص وينظّمه بالعربي العراقي داخل المتصفح. حتى الإنجليزي يشرحه بالعربي، بلا سحابة وبلا نماذج مُنزَّلة.</p>
+          <label class="consent-row" for="use-ai">
+            <input type="checkbox" id="use-ai" />
+            <span>استخدم Gemini عبر الخادم لشرح أعمق. النص المستخرج يُرسل إلى Google للمعالجة؛ الملف نفسه لا يُرفع.</span>
+          </label>
+          <label class="option-label" for="ai-language-select">لغة الشرح</label>
+          <select id="ai-language-select" class="select"></select>
         </div>
 
         <div class="option-block">
           <label class="option-label" for="narration-select">الشرح الصوتي</label>
           <select id="narration-select" class="select"></select>
           <p class="option-hint" id="narration-hint"></p>
+          <div class="consent-panel" id="external-consent-panel" hidden>
+            <label class="consent-row" for="external-consent">
+              <input type="checkbox" id="external-consent" />
+              <span>أوافق على إرسال نص الشرح إلى الخادم، ومنه إلى Hugging Face، لتوليد صوت عراقي باللهجة iq. النص يخرج من جهازي والخدمة تحتاج إنترنت.</span>
+            </label>
+            <p class="option-hint">ما في إرسال تلقائي؛ الخيار يشتغل بس بعد تفعيل الموافقة. ملف WebM يبقى صامتاً حتى مع الصوت العراقي.</p>
+          </div>
         </div>
+      </div>
+
+      <div class="backend-panel" id="backend-panel">
+        <div class="backend-head">
+          <strong>ربط الخادم (اختياري)</strong>
+          <span class="status-val" id="backend-status">جارٍ الفحص…</span>
+        </div>
+        <div class="backend-row">
+          <label class="sr-only" for="api-base-input">رابط الخادم</label>
+          <input type="url" id="api-base-input" class="input" placeholder="https://your-server.example.com" dir="ltr" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn-sm btn-ghost" id="save-api-base">حفظ</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="test-backend">فحص الخدمة</button>
+        </div>
+        <p class="option-hint" id="backend-hint">الواجهة تعمل محلياً بدونه. الخادم وحده يحمل المفاتيح، ولا تُحفظ المفاتيح في المتصفح أو GitHub.</p>
+      </div>
+
+      <div class="translation-panel" id="translation-panel" hidden>
+        <h3 class="panel-subtitle">إعدادات ترجمة PDF</h3>
+        <div class="translation-grid">
+          <div class="field"><label for="translation-target">اللغة الهدف</label><select id="translation-target" class="select"></select></div>
+          <div class="field"><label for="translation-unit">وحدة الترجمة</label><select id="translation-unit" class="select"></select></div>
+          <div class="field"><label for="translation-engine">محرك الترجمة</label><select id="translation-engine" class="select"></select></div>
+          <div class="field"><label for="translation-position">موضع الترجمة</label><select id="translation-position" class="select"></select></div>
+          <div class="field"><label for="translation-font">الخط</label><select id="translation-font" class="select"></select></div>
+          <div class="field"><label for="translation-color">لون الترجمة</label><input type="color" id="translation-color" class="color-input" value="#111827"></div>
+          <div class="field"><label for="translation-weight">سُمك الخط</label><select id="translation-weight" class="select"><option value="normal">عادي</option><option value="bold">عريض</option></select></div>
+          <div class="field"><label for="translation-size">حجم الخط</label><input type="number" id="translation-size" class="input" min="6" max="28" step="1" value="11"></div>
+          <div class="field"><label for="translation-align">المحاذاة</label><select id="translation-align" class="select"><option value="right">يمين</option><option value="center">وسط</option><option value="left">يسار</option></select></div>
+        </div>
+        <label class="consent-row" for="translation-smart">
+          <input type="checkbox" id="translation-smart" checked />
+          <span>تكييف حجم الخط تلقائياً مع المساحة المتاحة.</span>
+        </label>
+        <label class="consent-row" for="translation-consent">
+          <input type="checkbox" id="translation-consent" />
+          <span>أوافق على إرسال النص المستخرج إلى خادم الترجمة ثم إلى محرك الترجمة المختار. ملف PDF لا يُرفع، والترجمة تحتاج إنترنت.</span>
+        </label>
+        <p class="option-hint" id="translation-hint">إذا كانت المسافة بين الأسطر ضيقة، نضع خلفية بيضاء خلف الترجمة ونزيحها لتجنّب التداخل، ونُخبرك بعدد المواضع التي احتاجت ذلك.</p>
+        <button type="button" class="btn btn-primary" id="translate-btn">ابدأ ترجمة الملف</button>
       </div>
 
       <div class="actions-row">
@@ -210,7 +264,7 @@
 
       <p class="privacy-note">
         <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
-        <span>كل شيء يصير داخل المتصفح: لا سحابة، ولا مفاتيح API، ولا إرسال للنص أو الملف. النتائج تُخزَّن محلياً حتى ما تُعاد المعالجة.</span>
+        <span>الافتراضي كله داخل المتصفح: لا مفاتيح API ولا إرسال للنص أو الملف. الخدمات الاختيارية (Gemini، الترجمة، الصوت العراقي) تعمل فقط بعد ربط خادم وتفعيل موافقتك، ويُقال لك ما يُرسل قبل إرساله.</span>
       </p>
     </div>
 
@@ -220,6 +274,10 @@
         <li>
           <span class="status-key">المحرك المختار</span>
           <span class="status-val" id="status-engine">محلي</span>
+        </li>
+        <li>
+          <span class="status-key">الخادم الاختياري</span>
+          <span class="status-val" id="backend-status-mini">جارٍ الفحص…</span>
         </li>
         <li>
           <span class="status-key">الشرح الصوتي</span>
@@ -244,7 +302,7 @@
       </div>
       <div class="info-note">
         <p><strong>ماذا يحدث لملفك؟</strong></p>
-        <p>يُقرأ PDF داخل عامل ويب (Web Worker) محلي. لا يوجد خادم، ولا قاعدة بيانات خارجية، ولا اتصال شبكي، ولا تتبّع.</p>
+        <p>يُقرأ PDF داخل عامل ويب (Web Worker) محلي. لا يُرفع الملف إلى أي خادم. الخادم الاختياري يستقبل النص فقط بعد موافقتك، وكل المفاتيح عنده في متغيرات البيئة.</p>
         <p class="build-line" id="build-badge">الإصدار: 1.0.0</p>
       </div>
     </aside>
@@ -297,6 +355,9 @@
       </button>
       <button type="button" class="result-tab" id="tab-export" role="tab" aria-selected="false" aria-controls="panel-export" tabindex="-1" data-panel="export">
         <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> التصدير
+      </button>
+      <button type="button" class="result-tab" id="tab-translation" role="tab" aria-selected="false" aria-controls="panel-translation" tabindex="-1" data-panel="translation" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-translate"></use></svg> الترجمة
       </button>
     </div>
 
@@ -374,6 +435,10 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg>
                 نص الشرح
               </button>
+              <button type="button" class="btn btn-ghost" id="download-voice" disabled hidden title="تنزيل مقاطع الصوت العراقي المولّدة عبر الخادم بترتيبها.">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                ملفات الصوت
+              </button>
             </div>
             <div class="record-progress">
               <div class="progress-track slim" role="progressbar" aria-label="تقدم التسجيل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="record-bar">
@@ -427,7 +492,25 @@
             <span class="export-desc">نسخ نسخة Markdown إلى الحافظة مباشرة.</span>
           </button>
         </div>
-        <p class="export-note" id="export-note">كل الملفات تُنشأ محلياً في متصفحك، ولا تُرفع إلى أي خادم.</p>
+        <p class="export-note" id="export-note">كل الملفات تُنشأ محلياً في متصفحك، ولا يُرفع ملف PDF إلى أي خادم.</p>
+      </section>
+
+      <section class="result-panel" id="panel-translation" role="tabpanel" aria-labelledby="tab-translation" tabindex="0" hidden>
+        <div class="translation-result">
+          <h3>ملف PDF المترجم</h3>
+          <p class="side-text" id="translation-summary">لم تتم الترجمة بعد.</p>
+          <div class="record-bar">
+            <button type="button" class="btn btn-primary" id="download-translated" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              تنزيل ملف PDF المترجم
+            </button>
+          </div>
+          <div class="alert alert-warn" id="translation-notices" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+            <p class="alert-text" id="translation-notices-text"></p>
+          </div>
+          <p class="side-text">الترجمة تُنشأ على جهازك بعد استلام النصوص المترجمة؛ المواضع والخطوط تُطبَّق داخل المتصفح.</p>
+        </div>
       </section>
     </div>
   </section>
@@ -443,7 +526,7 @@
 
 <footer class="app-footer">
   <div class="shell footer-inner">
-    <p><strong>مُحاضرة</strong> — تطبيق ويب ثابت، بلا خادم وبلا تتبّع. <span id="footer-version">الإصدار 1.0.0</span><br>© 2026$danteiraq — جميع الحقوق محفوظة، مرخّص بموجب MIT.</p>
+    <p><strong>مُحاضرة</strong> — واجهة ويب ثابتة تعمل محلياً، مع خادم اختياري للذكاء الاصطناعي والصوت. <span id="footer-version">الإصدار 1.0.0</span><br>© 2026$danteiraq — جميع الحقوق محفوظة، مرخّص بموجب MIT.</p>
     <p class="footer-links">
       <button type="button" class="link-btn" id="footer-help">كيف يعمل؟</button>
       <button type="button" class="link-btn" id="footer-privacy">الخصوصية</button>
@@ -478,19 +561,21 @@
   <div class="help-body">
     <ol class="help-steps">
       <li><strong>ارفع PDF:</strong> الملف يُقرأ بعامل ويب محلي، ويُستخرج النص صفحة بصفحة.</li>
-      <li><strong>اختر الوضع:</strong> ملخص، أسئلة، شرح كامل، شرح الأستاذ، شرح عربي مع مصطلحات، أو شرح عربي لنص إنجليزي.</li>
-      <li><strong>المعالجة:</strong> محرك استخراجي محلي (TF-IDF) داخل المتصفح؛ الشرح كله بالعربي العراقي، حتى لو النص الأصلي إنجليزي. ما في نموذج سحابي ولا مُنزَّل، ولا إرسال للنص.</li>
-      <li><strong>راجع النتيجة:</strong> المحتوى والشرائح السبعة، بعدين شغّل النطق المباشر أو سجّل فيديو WebM صامت وصدّر اللي تبيه.</li>
+      <li><strong>اختر الوضع:</strong> ملخص، أسئلة، شرح كامل، شرح الأستاذ، شرح عربي بالمصطلحات، شرح عربي لنص إنجليزي، أو ترجمة PDF.</li>
+      <li><strong>المعالجة:</strong> الافتراضي محلي واستخراجي (TF-IDF) داخل المتصفح. إن ربطت خادماً وفعّلت «استخدم Gemini»، يُرسل النص المستخرج إلى Google عبر الخادم لشرح أعمق؛ الملف نفسه لا يُرفع.</li>
+      <li><strong>الصوت والفيديو:</strong> شغّل النطق المباشر أو اطلب صوتاً عراقياً من الخادم بعد موافقتك، ويمكنك تنزيل ملف الصوت. فيديو WebM يبقى صامتاً دائماً.</li>
       <li><strong>إعادة الاستخدام:</strong> نتيجة كل ملف ووضع تُحفظ بـ IndexedDB؛ لو أعطيت نفس الملف مرة ثانية ما تُعاد المعالجة، بل تُستعاد النتيجة فوراً.</li>
     </ol>
     <h3>شمعنى «محلي» هنا؟</h3>
-    <p>المحرك يختصر النص، يختار الجمل الأهم، يبني الأسئلة من النص نفسه، ويتعرّف على المادة بقاموس داخلي. هذا تحليل استخراجي صادق، مو نموذج توليدي؛ ما يترجم ترجمة كاملة ولا يخترع معلومات من برّه الملف.</p>
+    <p>المحرك الافتراضي يختصر النص، يختار الجمل الأهم، يبني الأسئلة من النص نفسه، ويتعرّف على المادة بقاموس داخلي. هذا تحليل استخراجي صادق، مو نموذج توليدي؛ ما يترجم ترجمة كاملة ولا يخترع معلومات من برّه الملف. خدمة Gemini اختيارية وتُظهر نتائجها بوضوح كأنها من Gemini، لا كأنها محلية.</p>
+    <h3>الخادم ومفاتيح API</h3>
+    <p>الواجهة منشورة على GitHub Pages ولا تحمل أي مفتاح. خادم Node.js منفصل يتولى Gemini وترجمة النصوص واستدعاء لهجتنا عبر <code>@gradio/client</code>؛ المفاتيح توضع في متغيرات بيئة على الخادم فقط. إن لم تضبط رابط الخادم فكل شيء يعمل محلياً وتظهر رسالة صريحة عند طلب أي خدمة غير مفعّلة.</p>
     <h3>الهوية البصرية</h3>
     <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية ونجوم دقيقة، وبطاقات زجاجية بحواف متوهجة. الحركة توقف تلقائياً لو فعّلت «تقليل الحركة» بالنظام.</p>
     <h3 id="help-privacy">الخصوصية</h3>
-    <p>ما في خادم للتطبيق ولا أي اتصال خارجي. ملف PDF والنص المستخرج والنتائج كلها تبقى داخل المتصفح بجهازك. تقدر تفريغ الكاش أو تمسح السجل أي وقت.</p>
+    <p>الافتراضي ما في اتصال خارجي؛ ملف PDF والنص المستخرج والنتائج تبقى داخل المتصفح بجهازك. إلا إذا اخترت خدمة اختيارية وفعّلت موافقتك: Gemini يرسل النص المستخرج إلى Google، والترجمة ترسل المقاطع إلى محرك الترجمة، والصوت العراقي يرسل نص الشرح إلى الخادم ثم Hugging Face. ملف PDF لا يُرفع أبداً. المستوى المجاني في Gemini محدود وقد تتغير شروطه، وقد تُستخدم الطلبات المجانية لتحسين منتجات Google؛ راجع الأسعار والشروط قبل النشر.</p>
     <h3>الشرح الصوتي والتسجيل</h3>
-    <p>المتصفح ينطق الشرح العربي مباشرة عبر <code>speechSynthesis</code> أثناء العرض، بلا إنترنت وبلا التقاط صوت. ملف WebM الناتج صامت؛ دايماً يُقال لك ذلك، وتقدر تنزّل «نص الشرح» مع الفيديو.</p>
+    <p>المتصفح ينطق الشرح العربي مباشرة عبر <code>speechSynthesis</code> أثناء العرض، بلا إنترنت وبلا التقاط صوت. أو تقدر تختار «صوت عراقي عبر الخادم» بعد موافقة صريحة؛ الخادم يستخدم محرك لهجتنا باللهجة <code>iq</code> ويرسل لك ملف الصوت للتشغيل والتنزيل. المقاطع الطويلة تُولَّد بالترتيب مع عرض التقدم، وعند ازدحام المساحة يظهر تنبيه وخيار إعادة المحاولة. ملف WebM الناتج صامت دايماً، وتقدر تنزّل «نص الشرح» مع الفيديو.</p>
     <h3>المتصفحات</h3>
     <p>يفضّل Chrome أو Edge أو Firefox حديث. تسجيل WebM غير مدعوم بـ Safari القديم، وتظهر رسالة واضحة عند عدم الدعم.</p>
     <h3>اختصارات</h3>
