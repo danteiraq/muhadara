@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0B1026">
+<meta name="description" content="مُحاضرة: حوّل ملف PDF إلى ملخص وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.">
+<meta name="app-version" content="1.0.0">
+<meta name="app-env" content="dev">
+<meta name="build-hash" content="dev">
+<meta name="pdf-worker" content="assets/js/pdf-worker.js">
+<meta name="companion-model" content="">
+<meta name="repo-url" content="">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://text.pollinations.ai https://api.soundoftext.com https://files.soundoftext.com http://localhost:* http://127.0.0.1:* https:; media-src 'self' blob: https://files.soundoftext.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<title>مُحاضرة — من ملف PDF إلى محاضرة تفاعلية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
+
+<button type="button" class="anime-tutor" id="anime-tutor" aria-label="مساعدة المحاضرة: اسحبها لتغيير مكانها، واضغط لترى ضحكتها، وانقر مرتين لإعادتها">
+  <span class="anime-bubble" id="anime-bubble-text">جاهزة للشرح!</span>
+  <svg class="anime-figure" viewBox="0 0 240 300" focusable="false" aria-hidden="true">
+    <defs>
+      <linearGradient id="anime-hair" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#67E8F9"/>
+        <stop offset="0.55" stop-color="#22D3EE"/>
+        <stop offset="1" stop-color="#A78BFA"/>
+      </linearGradient>
+      <linearGradient id="anime-tail" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#67E8F9"/>
+        <stop offset="1" stop-color="#8B5CF6"/>
+      </linearGradient>
+      <linearGradient id="anime-coat" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3730A3"/>
+        <stop offset="1" stop-color="#0B1026"/>
+      </linearGradient>
+      <linearGradient id="anime-skin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFE9D6"/>
+        <stop offset="1" stop-color="#F1C39E"/>
+      </linearGradient>
+      <radialGradient id="anime-blush">
+        <stop offset="0" stop-color="#FB7185" stop-opacity="0.62"/>
+        <stop offset="1" stop-color="#FB7185" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="anime-iris" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#22D3EE"/>
+        <stop offset="1" stop-color="#6D28D9"/>
+      </linearGradient>
+    </defs>
+    <g class="anime-float">
+      <g class="anime-tail-aim left"><g class="anime-tail-sway">
+        <path class="anime-tail" d="M78 104C34 98 20 152 38 222c8 30 34 42 56 22-24-16-30-54-18-90 8-24 18-38 2-50z"/>
+        <path class="anime-hair-shine" d="M56 140q-10 42 8 70"/>
+      </g></g>
+      <g class="anime-tail-aim right"><g class="anime-tail-sway">
+        <path class="anime-tail" d="M162 104c44-6 58 48 40 118-8 30-34 42-56 22 24-16 30-54 18-90-8-24-18-38-2-50z"/>
+        <path class="anime-hair-shine" d="M184 140q10 42-8 70"/>
+      </g></g>
+      <path class="anime-hair-back" d="M56 124C46 56 84 20 120 20c42 0 76 38 64 112l14 76-34-18-14 38-30-26-30 26-14-38-34 18z"/>
+      <path class="anime-skirt" d="M72 232h96l10 54H62z"/>
+      <path class="anime-body" d="M72 206c10-28 28-42 48-42s38 14 48 42l10 60H62z"/>
+      <path class="anime-shirt" d="M104 172h32l-4 42h-24z"/>
+      <path class="anime-collar" d="M96 168l24 30 24-30-12-8h-24z"/>
+      <path class="anime-sleeve-static" d="M78 204q-20 18-22 54"/>
+      <path class="anime-headset-band" d="M66 124a54 54 0 0 1 108 0"/>
+      <g class="anime-head">
+        <ellipse class="anime-ear left" cx="65" cy="126" rx="9" ry="14"/>
+        <ellipse class="anime-ear right" cx="175" cy="126" rx="9" ry="14"/>
+        <ellipse class="anime-face" cx="120" cy="120" rx="56" ry="62"/>
+        <path class="anime-skin-shadow" d="M120 180c-26 0-46-20-50-46 8 24 26 36 50 36s42-12 50-36c-4 26-24 46-50 46z"/>
+        <path class="anime-fringe" d="M60 110c4-56 34-82 60-82 32 0 60 28 58 82-12-22-26-32-40-36l-18 28-16-30c-20 6-34 18-44 38z"/>
+        <path class="anime-side-lock left" d="M64 102c-12 36-8 74 10 96 2-36 8-64 18-82z"/>
+        <path class="anime-side-lock right" d="M176 102c12 36 8 74-10 96-2-36-8-64-18-82z"/>
+        <path class="anime-hair-shine" d="M86 52q20-18 44-14"/>
+        <path class="anime-hairclip" d="M74 82l14-8 4 12-14 8z"/>
+        <path class="anime-brow" d="M82 98q14-8 28-2M130 96q14-6 28 2"/>
+        <g class="anime-eyes">
+          <ellipse class="anime-eye" cx="96" cy="124" rx="10" ry="14"/>
+          <ellipse class="anime-eye" cx="144" cy="124" rx="10" ry="14"/>
+          <g class="anime-look">
+            <circle class="anime-pupil" cx="98" cy="126" r="5.5"/>
+            <circle class="anime-pupil" cx="146" cy="126" r="5.5"/>
+            <circle class="anime-shine" cx="93" cy="119" r="2.4"/>
+            <circle class="anime-shine" cx="141" cy="119" r="2.4"/>
+          </g>
+          <path class="anime-lash" d="M84 116q12-12 24-2M132 114q12-10 24 2"/>
+          <g class="anime-happy-eyes">
+            <path d="M85 126q11-13 22 0"/>
+            <path d="M133 126q11-13 22 0"/>
+          </g>
+        </g>
+        <path class="anime-nose" d="M120 132q-3 7 2 8"/>
+        <path class="anime-mouth anime-smile" d="M108 151q12 12 24 0"/>
+        <path class="anime-mouth anime-laugh-mouth" d="M105 147q15 5 30 0-3 21-15 21t-15-21z"/>
+        <ellipse class="anime-cheek" cx="78" cy="145" rx="11" ry="7"/>
+        <ellipse class="anime-cheek" cx="162" cy="145" rx="11" ry="7"/>
+      </g>
+      <circle class="anime-headset-cup left" cx="64" cy="128" r="10"/>
+      <circle class="anime-headset-cup right" cx="176" cy="128" r="10"/>
+      <path class="anime-mic" d="M176 140q-2 26-26 30"/>
+      <circle class="anime-mic-tip" cx="149" cy="170" r="4"/>
+      <g class="anime-arm">
+        <path class="anime-sleeve" d="M166 200q30-16 38-52"/>
+        <circle class="anime-hand" cx="204" cy="146" r="11"/>
+      </g>
+      <path class="anime-pointer" d="M204 146l18-46"/>
+      <circle class="anime-sparkle s1" cx="30" cy="74" r="4"/>
+      <circle class="anime-sparkle s2" cx="208" cy="78" r="3"/>
+      <g class="anime-burst">
+        <circle cx="24" cy="124" r="3"/>
+        <circle cx="212" cy="116" r="3.5"/>
+        <circle cx="46" cy="44" r="2.5"/>
+        <circle cx="196" cy="50" r="2.5"/>
+      </g>
+    </g>
+  </svg>
+  <canvas class="anime-3d-canvas" id="anime-3d-canvas" aria-hidden="true" hidden></canvas>
+</button>
+
+<button type="button" class="companion-toggle" id="companion-toggle" aria-label="إخفاء المساعدة" aria-pressed="false" title="إخفاء/إظهار المساعدة">
+  <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+</button>
+
+<svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 48 48">
+    <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#logo-grad)"/>
+    <rect x="12" y="13" width="8" height="18" rx="2.4" fill="#0B1026"/>
+    <rect x="28" y="13" width="8" height="18" rx="2.4" fill="#0B1026"/>
+    <path d="M19 30.5 29 30.5 24 37Z" fill="#22D3EE"/>
+    <defs>
+      <linearGradient id="logo-grad" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#22D3EE"/><stop offset="1" stop-color="#A78BFA"/>
+      </linearGradient>
+    </defs>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2.75h7L19 8.5v12.75H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 2.75V8.5h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12.5h7M8.5 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.3 4.4 1.6-4.4 1.6L12 15.4l-1.6-4.4L6 9.4l4.4-1.6z" fill="currentColor"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="currentColor" opacity=".7"/></symbol>
+  <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 16.5V20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M7 8.5h7M7 11.5h4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.75" y="5.75" width="12.5" height="12.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.25 10.5l5-3v9l-5-3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 16.5V19a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 19.5 19v-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.75 12a8.25 8.25 0 1 0 2.4-5.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M3.5 4.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9v.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.8h5v1.7M6.5 6.5l.8 13a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10 10.5v6.5M14 10.5v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 18.5 12 8 18.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/><rect x="13.4" y="5.5" width="3.6" height="13" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.5 5.5v13M14 12 6 18V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M8.5 5.5v13M10 12l8-6v12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.8 21 19.5H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5v4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.05" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.2a3.8 3.8 0 0 0 .3-7.6A5.4 5.4 0 0 0 7.3 9.4 4.6 4.6 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.4c0 4.3-2.8 7.5-7 9.4-4.2-1.9-7-5.1-7-9.4V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12.1l2.1 2.1 4-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20.2 4.5v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 15.6 20.5 20.5M10.8 7.8v6M7.8 10.8h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 15.6 20.5 20.5M7.8 10.8h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 3.8H3.8V9M15 3.8h5.2V9M9 20.2H3.8V15M15 20.2h5.2V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 5.5h-9a2 2 0 0 0-2 2v9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8.5V3.8h10v4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="3.8" y="8.5" width="16.4" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 14h10v6.2H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 2.75h7L19 8.5v12.75H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 2.75V8.5h6M8.5 12.5h7M8.5 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.2" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="app-header">
+  <div class="shell header-inner">
+    <a class="brand" href="#main" aria-label="مُحاضرة — الصفحة الرئيسية">
+      <svg class="brand-mark" aria-hidden="true"><use href="#i-logo"></use></svg>
+      <span class="brand-text">
+        <span class="brand-name">مُحاضرة</span>
+        <span class="brand-tag">من PDF إلى درس متكامل</span>
+      </span>
+    </a>
+    <nav class="header-nav" aria-label="أدوات التطبيق">
+      <button type="button" class="icon-btn" id="open-history" aria-label="سجل المحاضرات">
+        <svg class="icon" aria-hidden="true"><use href="#i-history"></use></svg>
+        <span class="nav-label">السجل</span>
+      </button>
+      <button type="button" class="icon-btn" id="open-help" aria-label="المساعدة وحول التطبيق">
+        <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
+        <span class="nav-label">مساعدة</span>
+      </button>
+      <button type="button" class="icon-btn" id="update-app" aria-label="تحديث التطبيق" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+        <span class="nav-label">تحديث</span>
+      </button>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="تبديل المظهر" aria-pressed="false">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> تطبيق عربي يعمل بالكامل في متصفحك</p>
+      <h1 id="hero-title">حوّل محاضرتك من <span class="grad">PDF</span> إلى درس متكامل</h1>
+      <p class="lede">
+        ملخص منظم، أسئلة مراجعة، شرح مفصّل، أو ترجمة عربية — ثم شرائح متحركة بدقة 1920×1080 وفيديو WebM
+        بتعليق صوتي. لا يُرفع ملفك إلى أي خادم، ولا حاجة إلى تسجيل أو مفاتيح API.
+      </p>
+      <ul class="feature-chips" role="list">
+        <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> خصوصية كاملة</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-slides"></use></svg> ٧ أنواع شرائح</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg> فيديو بصوت</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> يعمل دون إنترنت</li>
+      </ul>
+    </div>
+    <div class="hero-card" aria-hidden="true">
+      <div class="mini-slide" aria-hidden="true">
+        <div class="mini-top"><span class="mini-kicker">ملخص منظم</span><span class="mini-count">01 / 12</span></div>
+        <div class="mini-title">مقدمة في تعلّم الآلة</div>
+        <div class="mini-line w-90"></div>
+        <div class="mini-line w-72"></div>
+        <div class="mini-bullets">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+      <div class="mini-glow" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="workspace" aria-label="مساحة العمل">
+    <div class="panel setup-panel" id="setup-panel">
+      <header class="panel-head">
+        <div>
+          <p class="panel-step">الخطوة الأولى</p>
+          <h2 class="panel-title">اختر ملف المحاضرة</h2>
+        </div>
+        <span class="badge badge-soft">PDF فقط · حتى ١٠٠ م.ب</span>
+      </header>
+
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="drop-hint">
+        <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+        <div class="dropzone-icon">
+          <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+        </div>
+        <p class="dropzone-title">اسحب ملف PDF وأفلته هنا</p>
+        <p class="dropzone-hint" id="drop-hint">أو اضغط لاختيار ملف من جهازك. تُقرأ الملفات محلياً داخل المتصفح ولا تُرسل إلى أي خادم.</p>
+        <button type="button" class="btn btn-ghost" id="browse-btn">اختيار ملف</button>
+      </div>
+
+      <div class="file-card" id="file-card" hidden>
+        <div class="file-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></div>
+        <div class="file-info">
+          <p class="file-name" id="file-name"></p>
+          <p class="file-meta" id="file-meta"></p>
+        </div>
+        <button type="button" class="icon-btn danger" id="file-remove" aria-label="إزالة الملف المحدد">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="range-panel" id="page-range-panel" hidden>
+        <div class="field">
+          <label for="page-from">من صفحة</label>
+          <input type="number" id="page-from" min="1" step="1" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="page-to">إلى صفحة</label>
+          <input type="number" id="page-to" min="1" step="1" inputmode="numeric" autocomplete="off">
+        </div>
+        <p class="field-hint" id="page-hint" aria-live="polite"></p>
+      </div>
+
+      <div class="alert alert-warn" id="scanned-warning" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+        <div class="alert-body">
+          <p class="alert-title">يبدو أن الملف ممسوح ضوئياً</p>
+          <p class="alert-text" id="scanned-text"></p>
+          <div class="alert-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="scanned-continue">متابعة بالصفحات النصية</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="scanned-change">اختيار ملف آخر</button>
+          </div>
+        </div>
+      </div>
+
+      <fieldset class="modes-fieldset">
+        <legend>الخطوة الثانية: اختر وضع المعالجة</legend>
+        <div class="mode-tabs" id="mode-tabs" role="radiogroup" aria-label="أوضاع المعالجة"></div>
+      </fieldset>
+
+      <div class="options-grid">
+        <div class="option-block">
+          <span class="option-label" id="engine-label">محرك المعالجة</span>
+          <div class="segmented" id="engine-group" role="group" aria-labelledby="engine-label">
+            <button type="button" class="seg-btn" data-engine="local" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              محلي
+            </button>
+            <button type="button" class="seg-btn" data-engine="cloud" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg>
+              سحابي
+            </button>
+            <button type="button" class="seg-btn" data-engine="ollama" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
+              Ollama
+            </button>
+          </div>
+          <p class="option-hint" id="engine-hint">TF-IDF محلي: سريع، بلا إنترنت، استخراجي.</p>
+        </div>
+
+        <div class="option-block" id="ollama-settings" hidden>
+          <label class="option-label" for="ollama-url">عنوان خادم Ollama</label>
+          <input id="ollama-url" class="select" type="url" value="http://localhost:11434" dir="ltr" spellcheck="false" autocomplete="off">
+          <label class="option-label" for="ollama-model">اسم النموذج</label>
+          <input id="ollama-model" class="select" type="text" value="llama3.2" dir="ltr" spellcheck="false" autocomplete="off" list="ollama-models">
+          <datalist id="ollama-models"></datalist>
+          <p class="option-hint" id="ollama-hint">على GitHub Pages استخدم رابطاً عاماً بـ HTTPS. على localhost استخدم http://localhost:11434 مع ضبط OLLAMA_ORIGINS.</p>
+          <button type="button" class="btn btn-sm btn-ghost" id="probe-ollama">فحص Ollama وتحميل النماذج</button>
+        </div>
+
+        <div class="option-block">
+          <label class="option-label" for="narration-select">التعليق الصوتي</label>
+          <select id="narration-select" class="select"></select>
+          <p class="option-hint" id="narration-hint"></p>
+        </div>
+
+        <div class="option-block">
+          <label class="option-label" for="capture-select">مصدر صوت التسجيل</label>
+          <select id="capture-select" class="select"></select>
+          <p class="option-hint" id="capture-hint"></p>
+        </div>
+      </div>
+
+      <div class="consent-row" id="cloud-consent-wrap" hidden>
+        <label class="checkbox">
+          <input type="checkbox" id="cloud-consent">
+          <span id="ai-consent-text">أوافق على إرسال النص المستخرج فقط إلى المحرك السحابي.</span>
+        </label>
+      </div>
+
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary btn-lg" id="start-btn">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          ابدأ المعالجة
+        </button>
+        <button type="button" class="btn btn-ghost" id="professor-btn" title="يولّد شرحاً بأسلوب أستاذ جامعي عبر الذكاء الاصطناعي، ثم يجهّز التعليق الصوتي للفيديو.">
+          <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+          شرح الأستاذ + فيديو
+        </button>
+        <button type="button" class="btn btn-ghost" id="reset-btn">إعادة الضبط</button>
+      </div>
+
+      <p class="privacy-note">
+        <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+        <span>الملف يبقى على جهازك. المحرك السحابي وOllama اختياريان ولا يُستخدمان إلا بموافقتك الصريحة.</span>
+      </p>
+    </div>
+
+    <aside class="panel info-panel" aria-label="حالة التطبيق ومعلومات">
+      <h2 class="panel-title">حالة التطبيق</h2>
+      <ul class="status-list" role="list">
+        <li>
+          <span class="status-key">المحرك المختار</span>
+          <span class="status-val" id="status-engine">محلي</span>
+        </li>
+        <li>
+          <span class="status-key">التعليق الصوتي</span>
+          <span class="status-val" id="tts-status">جارٍ الفحص…</span>
+        </li>
+        <li>
+          <span class="status-key">تسجيل الفيديو</span>
+          <span class="status-val" id="record-status-mini">جارٍ الفحص…</span>
+        </li>
+        <li>
+          <span class="status-key">التخزين المحلي</span>
+          <span class="status-val" id="db-status">جارٍ الفحص…</span>
+        </li>
+      </ul>
+      <div class="info-actions">
+        <button type="button" class="btn btn-sm btn-ghost" id="probe-cloud">فحص المحرك السحابي</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="open-history-2">سجل المحاضرات</button>
+      </div>
+      <div class="info-note">
+        <p><strong>ماذا يحدث لملفك؟</strong></p>
+        <p>يُقرأ PDF داخل عامل ويب (Web Worker) محلي. لا يوجد خادم للتطبيق، ولا قاعدة بيانات خارجية، ولا تتبّع.</p>
+        <p class="build-line" id="build-badge">الإصدار: 1.0.0</p>
+      </div>
+    </aside>
+  </section>
+
+  <section class="panel progress-panel" id="progress-panel" aria-labelledby="progress-title" hidden>
+    <div class="progress-head">
+      <div>
+        <h2 class="panel-title" id="progress-title">جارٍ المعالجة…</h2>
+        <p class="progress-sub" id="progress-subtitle">يُرجى الانتظار قليلاً.</p>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger" id="cancel-btn">إلغاء</button>
+    </div>
+    <div class="progress-track" id="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="نسبة التقدم">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <p class="progress-percent" id="progress-percent">٠٪</p>
+    <ol class="stage-list" id="stage-list" aria-label="مراحل المعالجة"></ol>
+  </section>
+
+  <div class="alert-region" id="alert-region" role="status" aria-live="polite"></div>
+
+  <section class="results" id="results" aria-labelledby="result-title" hidden>
+    <header class="result-head">
+      <div class="result-heading">
+        <p class="eyebrow" id="result-engine">النتيجة</p>
+        <h2 id="result-title">محاضرة</h2>
+        <p class="result-sub" id="result-subtitle"></p>
+        <div class="meta-chips" id="result-chips"></div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="btn btn-sm btn-ghost" id="new-lecture-btn">محاضرة جديدة</button>
+      </div>
+    </header>
+
+    <div class="alert alert-info" id="result-notice" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+      <p class="alert-text" id="result-notice-text"></p>
+    </div>
+
+    <div class="result-tabs" role="tablist" aria-label="أقسام النتيجة">
+      <button type="button" class="result-tab is-active" id="tab-content" role="tab" aria-selected="true" aria-controls="panel-content" tabindex="0" data-panel="content">
+        <svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg> المحتوى
+      </button>
+      <button type="button" class="result-tab" id="tab-slides" role="tab" aria-selected="false" aria-controls="panel-slides" tabindex="-1" data-panel="slides">
+        <svg class="icon" aria-hidden="true"><use href="#i-slides"></use></svg> الشرائح
+      </button>
+      <button type="button" class="result-tab" id="tab-video" role="tab" aria-selected="false" aria-controls="panel-video" tabindex="-1" data-panel="video">
+        <svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg> الفيديو
+      </button>
+      <button type="button" class="result-tab" id="tab-export" role="tab" aria-selected="false" aria-controls="panel-export" tabindex="-1" data-panel="export">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> التصدير
+      </button>
+    </div>
+
+    <div class="result-panels">
+      <section class="result-panel is-active" id="panel-content" role="tabpanel" aria-labelledby="tab-content" tabindex="0">
+        <div class="doc-view" id="doc-view"></div>
+      </section>
+
+      <section class="result-panel" id="panel-slides" role="tabpanel" aria-labelledby="tab-slides" tabindex="0" hidden>
+        <div class="slide-layout">
+          <div class="slide-main">
+            <div class="slide-stage" id="slide-stage">
+              <canvas id="slide-canvas" width="1920" height="1080" aria-label="معاينة الشريحة الحالية" role="img"></canvas>
+            </div>
+            <div class="slide-controls" role="group" aria-label="التحكم بالشرائح">
+              <button type="button" class="icon-btn" id="slide-prev" aria-label="الشريحة السابقة">
+                <svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg>
+              </button>
+              <button type="button" class="icon-btn primary" id="slide-play" aria-label="تشغيل المعاينة" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              </button>
+              <button type="button" class="icon-btn" id="slide-next" aria-label="الشريحة التالية">
+                <svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg>
+              </button>
+              <span class="slide-counter" id="slide-counter" aria-live="off">١ / ١</span>
+              <span class="slide-time" id="slide-time">٠٠:٠٠ / ٠٠:٠٠</span>
+              <span class="spacer"></span>
+              <button type="button" class="icon-btn" id="slide-zoom-out" aria-label="تصغير المعاينة">
+                <svg class="icon" aria-hidden="true"><use href="#i-zoom-out"></use></svg>
+              </button>
+              <button type="button" class="icon-btn" id="slide-zoom-in" aria-label="تكبير المعاينة">
+                <svg class="icon" aria-hidden="true"><use href="#i-zoom-in"></use></svg>
+              </button>
+              <button type="button" class="icon-btn" id="slide-zoom-reset" aria-label="إعادة التكبير">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              </button>
+              <button type="button" class="icon-btn" id="slide-fullscreen" aria-label="ملء الشاشة">
+                <svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg>
+              </button>
+            </div>
+            <p class="slide-narration" id="slide-narration"></p>
+          </div>
+          <aside class="slide-side" aria-label="قائمة الشرائح">
+            <h3 class="side-title">الشرائح <span class="side-count" id="slide-total"></span></h3>
+            <ol class="slide-timeline" id="slide-timeline"></ol>
+          </aside>
+        </div>
+      </section>
+
+      <section class="result-panel" id="panel-video" role="tabpanel" aria-labelledby="tab-video" tabindex="0" hidden>
+        <div class="video-layout">
+          <div class="video-main">
+            <div class="video-frame">
+              <video id="record-preview" controls playsinline preload="metadata" hidden></video>
+              <div class="video-placeholder" id="video-placeholder">
+                <svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg>
+                <p>سجّل فيديو WebM للشرائح مع التعليق الصوتي.</p>
+                <p class="muted">اختر مصدر الصوت المناسب من إعدادات المعالجة، ثم ابدأ التسجيل.</p>
+              </div>
+            </div>
+            <div class="record-bar">
+              <button type="button" class="btn btn-primary" id="record-start">
+                <svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg>
+                بدء التسجيل
+              </button>
+              <button type="button" class="btn btn-danger" id="record-stop" disabled>
+                <span class="rec-dot" aria-hidden="true"></span>
+                إيقاف التسجيل
+              </button>
+              <button type="button" class="btn btn-ghost" id="record-download" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                تنزيل الفيديو
+              </button>
+              <button type="button" class="btn btn-ghost" id="download-narration" disabled title="نص التعليق موزّعاً على الشرائح مع أزمنة ظهورها.">
+                <svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg>
+                نص التعليق
+              </button>
+            </div>
+            <div class="record-progress">
+              <div class="progress-track slim" role="progressbar" aria-label="تقدم التسجيل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="record-bar">
+                <div class="progress-fill" id="record-progress-fill"></div>
+              </div>
+              <div class="record-meta">
+                <span id="record-time">٠٠:٠٠ / ٠٠:٠٠</span>
+                <span class="level-meter" aria-hidden="true"><span class="level-fill" id="record-level"></span></span>
+              </div>
+            </div>
+            <p class="record-status" id="record-status" aria-live="polite"></p>
+          </div>
+          <aside class="video-side">
+            <h3 class="side-title">التسجيل</h3>
+            <p class="side-text" id="record-support">جارٍ فحص دعم المتصفح…</p>
+            <p class="side-text" id="record-audio-note"></p>
+            <p class="side-text" id="record-capture-note"></p>
+            <ul class="tips-list" role="list">
+              <li>أبقِ التبويب مرئياً أثناء التسجيل.</li>
+              <li>عند اختيار «صوت التبويب»، فعّل مشاركة الصوت في نافذة المشاركة.</li>
+              <li>لإيقاف التسجيل مبكراً اضغط «إيقاف التسجيل»، وسيُحفظ ما سُجّل.</li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      <section class="result-panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" tabindex="0" hidden>
+        <div class="export-grid">
+          <button type="button" class="export-card" id="export-md">
+            <span class="export-icon"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></span>
+            <span class="export-title">Markdown</span>
+            <span class="export-desc">نص منظم بعناوين ونقاط، مناسب للمحررات وNotion.</span>
+          </button>
+          <button type="button" class="export-card" id="export-html">
+            <span class="export-icon"><svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg></span>
+            <span class="export-title">HTML مستقل</span>
+            <span class="export-desc">صفحة كاملة بتنسيق مدمج تعمل دون إنترنت.</span>
+          </button>
+          <button type="button" class="export-card" id="export-print">
+            <span class="export-icon"><svg class="icon" aria-hidden="true"><use href="#i-print"></use></svg></span>
+            <span class="export-title">PDF عبر الطباعة</span>
+            <span class="export-desc">افتح معاينة الطباعة ثم اختر «حفظ بصيغة PDF».</span>
+          </button>
+          <button type="button" class="export-card" id="export-json">
+            <span class="export-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+            <span class="export-title">JSON</span>
+            <span class="export-desc">البيانات الكاملة لإعادة الاستيراد أو المعالجة.</span>
+          </button>
+          <button type="button" class="export-card" id="copy-md">
+            <span class="export-icon"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></span>
+            <span class="export-title">نسخ الملخص</span>
+            <span class="export-desc">نسخ نسخة Markdown إلى الحافظة مباشرة.</span>
+          </button>
+        </div>
+        <p class="export-note" id="export-note">كل الملفات تُنشأ محلياً في متصفحك، ولا تُرفع إلى أي خادم.</p>
+      </section>
+    </div>
+  </section>
+
+  <section class="panel history-teaser" id="history-teaser" hidden>
+    <div>
+      <h2 class="panel-title">آخر المحاضرات</h2>
+      <p class="panel-sub" id="history-teaser-text"></p>
+    </div>
+    <button type="button" class="btn btn-sm btn-ghost" id="history-teaser-btn">فتح السجل</button>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <div class="shell footer-inner">
+    <p><strong>مُحاضرة</strong> — تطبيق ويب ثابت، بلا خادم وبلا تتبّع. <span id="footer-version">الإصدار 1.0.0</span></p>
+    <p class="footer-links">
+      <button type="button" class="link-btn" id="footer-help">كيف يعمل؟</button>
+      <button type="button" class="link-btn" id="footer-privacy">الخصوصية</button>
+      <a class="link-btn" id="source-link" href="https://github.com/" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </p>
+  </div>
+</footer>
+
+<dialog class="dialog" id="history-dialog" aria-labelledby="history-title">
+  <div class="dialog-head">
+    <h2 id="history-title">سجل المحاضرات</h2>
+    <button type="button" class="icon-btn" id="history-close" aria-label="إغلاق السجل">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+  </div>
+  <p class="dialog-note">يُحفظ السجل في IndexedDB على جهازك فقط. يمكنك حذف أي محاضرة أو مسح السجل بالكامل.</p>
+  <ul class="history-list" id="history-list"></ul>
+  <p class="empty-note" id="history-empty" hidden>لا توجد محاضرات محفوظة بعد.</p>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-sm btn-danger" id="history-clear">مسح السجل بالكامل</button>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="help-dialog" aria-labelledby="help-title">
+  <div class="dialog-head">
+    <h2 id="help-title">كيف يعمل «مُحاضرة»؟</h2>
+    <button type="button" class="icon-btn" id="help-close" aria-label="إغلاق المساعدة">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+  </div>
+  <div class="help-body">
+    <ol class="help-steps">
+      <li><strong>ارفع PDF:</strong> يُقرأ الملف داخل عامل ويب محلي، ويُستخرج النص صفحة بصفحة.</li>
+      <li><strong>اختر الوضع:</strong> ملخص، أسئلة، شرح كامل، شرح الأستاذ بالذكاء الاصطناعي، أو ترجمة عربية فصحى.</li>
+      <li><strong>اختر المحرك:</strong> السحابي افتراضياً على HTTPS، أو Ollama برابط تختاره، أو المحلي (TF-IDF) بلا إنترنت.</li>
+      <li><strong>راجع النتيجة:</strong> المحتوى، الشرائح السبعة ثلاثية الأبعاد، ثم سجّل الفيديو وصدّر ما تريد.</li>
+    </ol>
+    <h3>شرح الأستاذ بالذكاء الاصطناعي وOllama</h3>
+    <p>زر «شرح الأستاذ + فيديو» يولّد شرحاً جامعياً كاملاً عبر المحرك المختار (السحابي افتراضياً أو Ollama بعد إدخال رابطه)، ويجهّز نص تعليق لكل شريحة، ثم يفتح تبويب الفيديو مع التعليق جاهزاً. اضغط «بدء التسجيل» واختر «صوت التبويب» مع تفعيل مشاركة الصوت ليظهر الصوت داخل الملف. يمكنك تنزيل «نص التعليق» من تبويب الفيديو.</p>
+    <p>لعمل Ollama من GitHub Pages: افتح خدمتك عبر رابط HTTPS عام (مثل Cloudflare Tunnel) وضع الرابط في الحقل المخصص؛ لا يمكن لصفحة HTTPS الاتصال بـ <code>http://localhost</code>. ولعمله محلياً افتح الموقع على <code>http://localhost</code> وشغّل <code>ollama serve</code> مع ضبط <code>OLLAMA_ORIGINS</code>. النص المستخرج يُرسل إلى الخادم الذي تحدده فقط، ولا يُرسل ملف PDF.</p>
+    <h3>المشهد ثلاثي الأبعاد</h3>
+    <p>الخلفية كرة سلكية وشبكة منظور تتفاعل مع حركة المؤشر، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. ومساعدة أنمي أصلية بضفيرتين سماويتين تبقى معك في كل الموقع، ترمش ويلوّح وتتبع المؤشر بنظراتها وانزياح خفيف، واسحبها لتضعها حيث تريد (يُحفظ مكانها)، واضغط عليها لتضحك، وانقر مرتين لإعادتها؛ كما تضحك عند اكتمال الشرح أو الفيديو. كل الحركة تتوقف تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
+    <h3 id="help-privacy">الخصوصية</h3>
+    <p>لا يوجد خادم للتطبيق. ملف PDF لا يغادر جهازك أبداً. المحرك السحابي وOllama والتعليق السحابي اختيارية وتطلب موافقة صريحة قبل إرسال النص.</p>
+    <h3>التعليق الصوتي والتسجيل</h3>
+    <p>يُختار التعليق تلقائياً: صوت المتصفح، ثم الخدمة السحابية، ثم بدون تعليق. لتسجيل صوت التعليق داخل الفيديو، اختر «صوت التبويب» (Chrome/Edge على الحاسوب) أو الميكروفون. صوت المتصفح وحده لا يُلتقط تلقائياً.</p>
+    <h3>المتصفحات</h3>
+    <p>يُنصح بـ Chrome أو Edge أو Firefox حديث. تسجيل WebM غير مدعوم في Safari القديم، وتُعرض رسالة واضحة عند عدم الدعم.</p>
+    <h3>اختصارات</h3>
+    <p><kbd>مسافة</kbd> تشغيل/إيقاف معاينة الشرائح، <kbd>←</kbd> و<kbd>→</kbd> للتنقل بين الشرائح عند تركيز المعاينة.</p>
+    <p class="muted">مُحاضرة إصدار <span id="help-version">1.0.0</span> — رخصة MIT.</p>
+  </div>
+</dialog>
+
+<dialog class="dialog dialog-sm" id="confirm-dialog" aria-labelledby="confirm-title">
+  <div class="dialog-head">
+    <h2 id="confirm-title">تأكيد</h2>
+  </div>
+  <p class="confirm-message" id="confirm-message"></p>
+  <div class="dialog-foot">
+    <button type="button" class="btn btn-sm btn-ghost" id="confirm-cancel">إلغاء</button>
+    <button type="button" class="btn btn-sm btn-primary" id="confirm-ok">متابعة</button>
+  </div>
+</dialog>
+
+<div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+<p class="sr-only" id="sr-status" role="status" aria-live="polite"></p>
+
+<noscript>
+  <div class="noscript">يحتاج «مُحاضرة» إلى JavaScript لمعالجة الملفات داخل متصفحك. يُرجى تفعيله ثم إعادة تحميل الصفحة.</div>
+</noscript>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

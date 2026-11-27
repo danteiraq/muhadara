@@ -1,0 +1,44 @@
+{
+  "name": "مُحاضرة — من PDF إلى درس متكامل",
+  "short_name": "مُحاضرة",
+  "description": "حوّل ملفات PDF إلى ملخصات وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#0B1026",
+  "theme_color": "#0B1026",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ملخص جديد",
+      "short_name": "ملخص",
+      "description": "ابدأ مباشرةً في اختيار ملف PDF للمعالجة.",
+      "url": "./#main"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "muhadara",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "مُحاضرة — تحويل ملفات PDF إلى ملخصات وشرائح تعليمية وفيديو بتعليق صوتي، بالكامل داخل المتصفح.",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "node scripts/build.mjs --dev && node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/dev.mjs --dist",
+    "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icons.ps1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "javascript-obfuscator": "^5.10.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.6.0",
+    "three": "^0.187.0"
+  }
+}
