@@ -1167,12 +1167,12 @@ function localizeSentence(sentence, keyTerms = []) {
     .filter((item) => text.toLowerCase().includes(String(item.term || '').toLowerCase()))
     .slice(0, 2);
   if (!terms.length) {
-    return 'الجملة تعبّر عن فكرة واردة بالنص الإنجليزي، وتُفهم من سياقها.';
+    return 'الجملة تتكلم عن فكرة واردة بالنص الإنجليزي، ومعناها يتضح من السياق.';
   }
   const labels = terms
     .map((item) => `«${item.term}»${item.gloss ? ` يعني ${item.gloss}` : ''}`)
     .join(' و');
-  return `الجملة تتكلم عن ${labels} ضمن سياق المادة.`;
+  return `الجملة تتكلم عن ${labels} بسياق المادة.`;
 }
 
 function localizeDefinition(definition, keyTerms = []) {
@@ -1182,7 +1182,7 @@ function localizeDefinition(definition, keyTerms = []) {
   const gloss = glossForTerm(term, keyTerms);
   return gloss
     ? `«${term}» يعني تقريباً ${gloss}.`
-    : `«${term}» مصطلح وارد بالنص الإنجليزي، ومعناه يتضح من سياقه.`;
+    : `«${term}» كلمة وارد بالنص الإنجليزي، ومعناها يتضح من السياق.`;
 }
 
 export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
@@ -1302,7 +1302,7 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
 
   if (mode === 'professor') {
     const steps = selectedSentences.map((sentence, index) => {
-      const lead = ['أول شيء،', 'بعدين،', 'ومن بعد،', 'ثم يوضّح إن', 'وفي النهاية يذكر إن'][
+      const lead = ['أول شيء،', 'بعدين،', 'ومن بعد،', 'وبعدين يوضّح إن', 'وآخر شيء يذكر إن'][
         Math.min(index, 4)
       ];
       return `${lead} ${sentence}`;
@@ -1433,8 +1433,8 @@ function buildBilingualSections({ cleanText, keyTerms, allSentences, subject }) 
       ? localized.slice(0, 5).map((sentence) => truncate(sentence, 420))
       : [
           localTerms.length
-            ? `هاي الفقرة تتكلم عن ${localTerms.slice(0, 4).map((term) => `«${term.term}»`).join(' و')} ضمن سياق ${subject.ar}.`
-            : `هاي الفقرة تتكلم عن أفكار ضمن سياق ${subject.ar}.`
+            ? `هاي الفقرة تتكلم عن ${localTerms.slice(0, 4).map((term) => `«${term.term}»`).join(' و')} بسياق ${subject.ar}.`
+            : `هاي الفقرة تتكلم عن أفكار بسياق ${subject.ar}.`
         ];
     return {
       heading: section.heading || `${subject.ar} — القسم ${index + 1}`,
@@ -1465,7 +1465,7 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
   const subject = detectSubject(cleanText);
   const notice =
     mode === 'bilingual'
-      ? `المادة المكتشفة: ${subject.ar} (${subject.en}). الشرح كله بالعربي العراقي؛ الاسم الإنجليزي يُذكر كمصطلح فقط ويُشرح بالعربي، من قاموس محلي محدود. ما في ترجمة كاملة.`
+      ? `المادة المكتشفة: ${subject.ar} (${subject.en}). الشرح كله بالعربي العراقي؛ الاسم الإنجليزي نذكره كمصطلح بس ونشرحه بالعربي، من قاموس محلي محدود. ما في ترجمة كاملة.`
       : mode === 'translate' && language !== 'ar'
       ? 'المحرك استخراجي وما يترجم حرفياً. النص الإنجليزي بنشرحه بالعربي العراقي، والمصطلحات الإنجليزية تضل أسماءً مع شرح عربي. ما يُدعى إنها ترجمة كاملة.'
       : mode === 'translate'
@@ -1502,7 +1502,7 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
       const labels = terms.slice(0, 2).map((term) => `«${term.term}»`).join(' و');
       return labels
         ? `المحاضرة تتكلم عن فكرة مرتبطة بـ ${labels}، وتوضّحها بسياقها.`
-        : 'المحاضرة تتكلم عن فكرة واردة بالنص الإنجليزي، وتُفهم من سياقها.';
+        : 'المحاضرة تتكلم عن فكرة واردة بالنص الإنجليزي، ومعناها يتضح من السياق.';
     });
     sections.push({
       heading: 'خلاصة استخراجية',

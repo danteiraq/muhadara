@@ -36,7 +36,7 @@ export const TTS = Object.freeze({
 });
 
 /** يتغيّر عند تغيير خوارزمية المحرك، فتُبطل الكاش القديم تلقائياً. */
-export const ENGINE_VERSION = 'extractive-local-v3-iraqi';
+export const ENGINE_VERSION = 'extractive-local-v4-iraqi';
 
 export const SLIDE = Object.freeze({
   width: 1920,

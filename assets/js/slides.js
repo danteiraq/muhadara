@@ -94,7 +94,7 @@ function buildCover(doc) {
     },
     narration: bilingualNarration(
       doc,
-      `أهلاً بكم بمحاضرة «${doc.title}». ${introByMode[doc.mode] || ''}`,
+      `أهلاً بيكم بمحاضرة «${doc.title}». ${introByMode[doc.mode] || ''}`,
       ''
     )
   });
@@ -114,7 +114,7 @@ function buildSectionSlides(doc, section, index) {
   const sectionNarration =
     doc.mode === 'professor' && spokenParagraphs.length
       ? `${heading}. ${spokenParagraphs.join(' ')}`
-      : `ننتقل لـ ${heading}. ${summaryLine}`;
+      : `نروح لـ ${heading}. ${summaryLine}`;
   slides.push(
     makeSlide('section', {
       kicker: `القسم ${index + 1}`,
@@ -263,11 +263,11 @@ function buildSummary(doc) {
 function buildOutro(doc) {
   return makeSlide('outro', {
     kicker: 'ختام',
-    title: 'شكراً لمتابعتكم',
+    title: 'شكراً لتابعتم',
     subtitle: doc.title,
     narration: bilingualNarration(
       doc,
-      `وصلنا لنهاية محاضرة «${doc.title}». شكراً لمتابعتكم، وإلى اللقاء.`,
+      `وصلنا لآخر محاضرة «${doc.title}». شكراً لتابعتم، ونشوفكم بالمرة الجاية.`,
       ''
     )
   });
@@ -349,7 +349,7 @@ export function buildSlides(doc, options = {}) {
           title: 'سؤال',
           question: question.question,
           answer: question.answer,
-          narration: `سؤال: ${truncate(question.question, 160)}. الإجابة: ${truncate(
+          narration: `سؤال: ${truncate(question.question, 160)}. الجواب: ${truncate(
             question.answer,
             190
           )}`
@@ -410,9 +410,9 @@ export function getSlideNarration(slide) {
   if (slide.narration) return slide.narration;
   switch (slide.type) {
     case 'cover':
-      return `أهلاً بكم بمحاضرة «${slide.title}».`;
+      return `أهلاً بيكم بمحاضرة «${slide.title}».`;
     case 'section':
-      return `ننتقل لـ ${slide.title}.`;
+      return `نروح لـ ${slide.title}.`;
     case 'bullets':
       return `${slide.title}: ${(slide.bullets || []).join('؛ ')}`;
     case 'definition':
@@ -422,7 +422,7 @@ export function getSlideNarration(slide) {
     case 'summary':
       return `خلاصة المحاضرة: ${(slide.bullets || []).join('؛ ')}`;
     case 'outro':
-      return 'شكراً لمتابعتكم.';
+      return 'شكراً لتابعتم.';
     default:
       return slide.title || '';
   }
