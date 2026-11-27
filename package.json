@@ -17,9 +17,5 @@
     "esbuild": "^0.28.2",
     "javascript-obfuscator": "^5.10.1",
     "pdfjs-dist": "4.10.38"
-  },
-  "dependencies": {
-    "@pixiv/three-vrm": "^3.6.0",
-    "three": "^0.187.0"
   }
 }

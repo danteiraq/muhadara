@@ -33,7 +33,6 @@ import {
 } from './ai.js';
 import { buildSlides, getSlideNarration } from './slides.js';
 import { startBackground3D } from './background3d.js';
-import { createCompanion3D } from './companion3d.js';
 import { SlideRenderer } from './renderer.js';
 import { TTSManager } from './tts.js';
 import { getRecordingSupport, VideoRecorder } from './recorder.js';
@@ -109,29 +108,6 @@ function setText(node, value) {
   if (node) node.textContent = String(value ?? '');
 }
 
-let animeLastMood = 'جاهزة للشرح!';
-let animeLaughTimer = 0;
-
-function setAnimeMood(message) {
-  animeLastMood = String(message ?? '');
-  setText(dom.animeBubbleText, animeLastMood);
-}
-
-function laughAnime(message = 'هاهاها!') {
-  if (!dom.animeTutor) return;
-  setText(dom.animeBubbleText, message);
-  dom.animeTutor.classList.remove('is-laughing');
-  // إعادة تشغيل الحركة حتى عند الضغط المتكرر.
-  void dom.animeTutor.getBoundingClientRect();
-  dom.animeTutor.classList.add('is-laughing');
-  state.companion3d?.celebrate?.();
-  clearTimeout(animeLaughTimer);
-  animeLaughTimer = setTimeout(() => {
-    dom.animeTutor.classList.remove('is-laughing');
-    setText(dom.animeBubbleText, animeLastMood);
-  }, state.reducedMotion ? 900 : 1700);
-}
-
 function chip(iconName, text) {
   return el('span', { class: 'chip' }, [icon(iconName), String(text)]);
 }
@@ -161,10 +137,6 @@ function updateSourceLink() {
 const ELEMENT_IDS = [
   'bg-3d',
   'bg-video',
-  'anime-tutor',
-  'anime-bubble-text',
-  'anime-3d-canvas',
-  'companion-toggle',
   'setup-panel',
   'theme-toggle',
   'open-history',
@@ -338,11 +310,6 @@ const state = {
   videoFileName: '',
   autoVideo: false,
   background3d: null,
-  companion3d: null,
-  companionHidden: false,
-  companionClicks: 0,
-  perchTimer: 0,
-  lastPerch: 0,
   history: [],
   waitingWorker: null,
   reloading: false,
@@ -483,265 +450,6 @@ function setupInterface3D() {
     active = null;
     bounds = null;
   });
-}
-
-const ANIME_POS_KEY = 'muhadara.animePos';
-
-function setupAnimeCompanion() {
-  const node = dom.animeTutor;
-  if (!node) return;
-
-  let drag = null;
-  let dragged = false;
-  let suppressClick = false;
-  let frame = 0;
-  let lookX = 0;
-  let lookY = 0;
-
-  function resetLook() {
-    node.style.setProperty('--look-x', '0');
-    node.style.setProperty('--look-y', '0');
-    node.style.setProperty('--follow-x', '0px');
-    node.style.setProperty('--follow-y', '0px');
-  }
-
-  function clampPosition(x, y, width, height) {
-    return {
-      x: Math.max(4, Math.min(window.innerWidth - width - 4, x)),
-      y: Math.max(4, Math.min(window.innerHeight - height - 4, y))
-    };
-  }
-
-  function restorePosition() {
-    const pos = loadSetting(ANIME_POS_KEY, null);
-    const rect = node.getBoundingClientRect();
-    const width = rect.width || 120;
-    const height = rect.height || 150;
-    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
-      node.style.left = '';
-      node.style.top = '';
-      node.style.bottom = '';
-      return;
-    }
-    const next = clampPosition(pos.x, pos.y, width, height);
-    node.style.left = `${next.x}px`;
-    node.style.top = `${next.y}px`;
-    node.style.bottom = 'auto';
-  }
-
-  function applyVisibility() {
-    node.hidden = state.companionHidden;
-    dom.companionToggle?.setAttribute('aria-pressed', String(state.companionHidden));
-    dom.companionToggle?.setAttribute(
-      'aria-label',
-      state.companionHidden ? 'إظهار المساعدة' : 'إخفاء المساعدة'
-    );
-    state.companion3d?.setVisible?.(!state.companionHidden);
-    if (!state.companionHidden) state.companion3d?.renderOnce?.();
-  }
-
-  function perchOn(target) {
-    if (state.reducedMotion || state.companionHidden || drag || !target) return;
-    const now = performance.now();
-    if (now - state.lastPerch < 7000) return;
-    state.lastPerch = now;
-    const area = target.getBoundingClientRect();
-    const size = node.getBoundingClientRect();
-    if (!area.width || !area.height) return;
-    const next = clampPosition(
-      area.right - size.width * 0.35,
-      area.top - size.height * 0.78,
-      size.width,
-      size.height
-    );
-    node.style.left = `${next.x}px`;
-    node.style.top = `${next.y}px`;
-    node.style.bottom = 'auto';
-    node.classList.add('is-perched');
-    state.companion3d?.sit?.(2.4);
-    clearTimeout(state.perchTimer);
-    state.perchTimer = setTimeout(() => {
-      node.classList.remove('is-perched');
-      restorePosition();
-    }, 2600);
-  }
-
-  state.companionHidden = Boolean(loadSetting('muhadara.companionHidden', false));
-  restorePosition();
-  applyVisibility();
-
-  window.addEventListener('resize', () => {
-    if (node.style.top) restorePosition();
-  });
-
-  dom.companionToggle?.addEventListener('click', () => {
-    state.companionHidden = !state.companionHidden;
-    saveSetting('muhadara.companionHidden', state.companionHidden);
-    applyVisibility();
-    if (state.companionHidden) {
-      clearTimeout(state.perchTimer);
-      node.classList.remove('is-perched');
-    }
-  });
-
-  node.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const rect = node.getBoundingClientRect();
-    drag = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height
-    };
-    dragged = false;
-    node.classList.add('is-dragging');
-    resetLook();
-    try {
-      node.setPointerCapture?.(event.pointerId);
-    } catch {
-      /* بعض المتصفحات أو الأحداث الاصطناعية لا تدعم التقاط المؤشر */
-    }
-  });
-
-  node.addEventListener('pointermove', (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    if (!dragged && Math.hypot(dx, dy) > 6) dragged = true;
-    if (!dragged) return;
-    const next = clampPosition(drag.left + dx, drag.top + dy, drag.width, drag.height);
-    node.style.left = `${next.x}px`;
-    node.style.top = `${next.y}px`;
-    node.style.bottom = 'auto';
-  });
-
-  function endDrag(event) {
-    if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
-    try {
-      node.releasePointerCapture?.(drag.id);
-    } catch {
-      /* تجاهل إن لم يكن المؤشر مأسوراً */
-    }
-    node.classList.remove('is-dragging');
-    if (dragged) {
-      const rect = node.getBoundingClientRect();
-      saveSetting(ANIME_POS_KEY, { x: rect.left, y: rect.top });
-      suppressClick = true;
-      setTimeout(() => {
-        suppressClick = false;
-      }, 0);
-    }
-    drag = null;
-  }
-
-  node.addEventListener('pointerup', endDrag);
-  node.addEventListener('pointercancel', endDrag);
-
-  node.addEventListener('click', () => {
-    if (suppressClick) {
-      suppressClick = false;
-      return;
-    }
-    state.companionClicks += 1;
-    const lines =
-      state.companionClicks === 1
-        ? ['أهلاً بك! أنا رفيقتك في المحاضرة ✨']
-        : ['هاهاها!', 'ضحكت!', 'أحسنت!', 'هيا نكمل الشرح!', 'أنا معاك!'];
-    laughAnime(lines[Math.floor(Math.random() * lines.length)]);
-  });
-
-  node.addEventListener('dblclick', () => {
-    node.style.left = '';
-    node.style.top = '';
-    node.style.bottom = '';
-    saveSetting(ANIME_POS_KEY, null);
-    resetLook();
-    toast('أُعيدت المساعدة إلى مكانها الافتراضي.', 'ok', 2600);
-  });
-
-  document.addEventListener(
-    'pointermove',
-    (event) => {
-      if (state.reducedMotion || drag || state.companionHidden) return;
-      lookX = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      lookY = (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        node.style.setProperty('--look-x', lookX.toFixed(2));
-        node.style.setProperty('--look-y', lookY.toFixed(2));
-        // انزياح خفيف نحو المؤشر كأنها تمشي معك، دون حجب المحتوى.
-        node.style.setProperty('--follow-x', `${Math.max(-18, Math.min(18, lookX * 14)).toFixed(1)}px`);
-        node.style.setProperty('--follow-y', `${Math.max(-10, Math.min(10, lookY * 8)).toFixed(1)}px`);
-        const rect = node.getBoundingClientRect();
-        state.companion3d?.lookAt?.(
-          (event.clientX - (rect.left + rect.width / 2)) / Math.max(220, window.innerWidth / 2),
-          (event.clientY - (rect.top + rect.height / 2)) / Math.max(180, window.innerHeight / 2)
-        );
-      });
-    },
-    { passive: true }
-  );
-
-  document.addEventListener('pointerover', (event) => {
-    if (state.reducedMotion || state.companionHidden || drag || event.pointerType === 'touch') return;
-    if (!(event.target instanceof Element)) return;
-    const target = event.target.closest('button, [role="button"], .mode-tab, .slide-item, .dropzone');
-    if (!target || target === node || target === dom.companionToggle) return;
-    const area = target.getBoundingClientRect();
-    state.companion3d?.lookAt?.(
-      (event.clientX - (area.left + area.width / 2)) / Math.max(160, area.width),
-      (event.clientY - (area.top + area.height / 2)) / Math.max(120, area.height)
-    );
-    perchOn(target);
-  });
-
-  document.addEventListener('click', (event) => {
-    if (state.companionHidden || !(event.target instanceof Element)) return;
-    const target = event.target.closest('button, [role="button"], .mode-tab, .slide-item');
-    if (!target || target === node || target === dom.companionToggle || target.disabled) return;
-    state.companion3d?.celebrate?.();
-  });
-
-  document.addEventListener('pointerleave', () => {
-    if (!drag) resetLook();
-  });
-
-  // تحميل النموذج ثلاثي الأبعاد إن وُجد، وإلا تبقى الرفيقة SVG كما هي.
-  (async () => {
-    const url = getMeta('companion-model', '');
-    if (!url || !dom.anime3dCanvas) return;
-    try {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) return;
-      const modelData = await response.arrayBuffer();
-      const api = await createCompanion3D({
-        canvas: dom.anime3dCanvas,
-        modelData,
-        reducedMotion: state.reducedMotion
-      });
-      if (!api) return;
-      state.companion3d = api;
-      dom.anime3dCanvas.hidden = false;
-      dom.animeTutor.classList.add('has-3d');
-      api.renderOnce();
-    } catch {
-      /* لا يوجد نموذج أو فشل العرض — يُستخدم البديل */
-    }
-  })();
-
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        state.companion3d?.setPaused?.(!entry.isIntersecting || state.companionHidden);
-      },
-      { threshold: 0.02 }
-    );
-    observer.observe(node);
-  }
 }
 
 function renderModeTabs() {
@@ -1073,7 +781,7 @@ function beginBusy(message = 'جارٍ معالجة المحاضرة…') {
   clearTimeout(state.progressTimer);
   resetStages();
   setProgress(0, message);
-  setAnimeMood('أبدأ العمل…');
+
   dom.progressPanel.hidden = false;
   updateStartState();
   updateVideoPanel();
@@ -1107,7 +815,7 @@ function handlePipelineError(error) {
   }
   const message = friendlyError(error);
   if (state.currentStage) markStage(state.currentStage, 'error', message);
-  setAnimeMood('حصل خطأ…');
+
   showAlert(message, 'error');
   hideProgress();
 }
@@ -1123,7 +831,7 @@ function cancelAll() {
   state.abortController = null;
   hideProgress(true);
   updateStartState();
-  setAnimeMood('تم الإلغاء');
+
   showAlert(ERROR_MESSAGES.CANCELLED, 'warn');
 }
 
@@ -1156,7 +864,7 @@ async function runProfessorPipeline() {
   }
 
   setMode('professor');
-  setAnimeMood('أكتب شرح الأستاذ…');
+
   const previousId = state.doc?.id || '';
   state.autoVideo = true;
   await runPipeline();
@@ -1273,7 +981,7 @@ async function continueWithText(cleaned, range, signal) {
 
   markStage('summarize', 'active', ENGINE_LABELS[state.engine] || ENGINE_LABELS.local);
   setProgress(0.52, 'جارٍ توليد المحتوى…');
-  setAnimeMood('أجهّز الشرح…');
+
 
   const title = detectTitle(state.file?.name || '', text);
   const source = { pages: range.count, chars: text.length, fileName: state.file?.name || '' };
@@ -1535,7 +1243,7 @@ function renderResult() {
   updateSlideUI();
   updateVideoPanel();
   activateTab('content');
-  laughAnime('أنجزت الشرح!');
+
   dom.results.scrollIntoView({ block: 'start', behavior: state.reducedMotion ? 'auto' : 'smooth' });
 }
 
@@ -1891,7 +1599,7 @@ function handleRecordingResult(result) {
     dom.recordStatus,
     `اكتمل التسجيل: ${formatBytes(result.blob.size)}، ${result.hasAudio ? 'مع صوت' : 'بدون صوت'}. الملف: ${result.fileName}`
   );
-  laughAnime('هاها، الفيديو جاهز!');
+
   toast('اكتمل التسجيل. يمكنك تشغيل الفيديو أو تنزيله.', 'ok', 6500);
 }
 
@@ -1937,7 +1645,7 @@ async function startRecording() {
   state.recording = true;
   setRecordingControls(true);
   setText(dom.recordStatus, 'جارٍ تجهيز التسجيل…');
-  setAnimeMood('أصوّر الشرح…');
+
   dom.recordProgressFill.style.width = '0%';
   dom.recordBar.setAttribute('aria-valuenow', '0');
 
@@ -2184,7 +1892,7 @@ function resetAll({ keepFile = false } = {}) {
   state.renderer.setSlides([], { meta: { title: '', mode: '' } });
   clearAlerts();
   dom.results.hidden = true;
-  setAnimeMood('هيا نبدأ!');
+
   hideProgress(true);
   if (!keepFile) removeFile();
   setRecordingControls(false);
@@ -2485,13 +2193,7 @@ function bindEvents() {
     state.reducedMotion = event.matches;
     state.renderer.setReducedMotion(state.reducedMotion);
     state.background3d?.setReducedMotion?.(state.reducedMotion);
-    state.companion3d?.setReducedMotion?.(state.reducedMotion);
-    if (state.reducedMotion) {
-      dom.animeTutor?.style.setProperty('--look-x', '0');
-      dom.animeTutor?.style.setProperty('--look-y', '0');
-      dom.animeTutor?.style.setProperty('--follow-x', '0px');
-      dom.animeTutor?.style.setProperty('--follow-y', '0px');
-    }
+
   });
 
   window.addEventListener('online', () => {
@@ -2532,7 +2234,7 @@ async function init() {
   state.extractor = new PdfExtractor(getMeta('pdf-worker', 'assets/js/pdf-worker.js'));
   setupInterface3D();
   setupBackgroundVideo();
-  setupAnimeCompanion();
+
 
   const build = getBuildInfo();
   setText(dom.buildBadge, `الإصدار ${build.version} · البناء ${build.hash}`);

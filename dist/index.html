@@ -8,16 +8,15 @@
 <meta name="description" content="مُحاضرة: حوّل ملف PDF إلى ملخص وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.">
 <meta name="app-version" content="1.0.0">
 <meta name="app-env" content="prod">
-<meta name="build-hash" content="6e1566d2fd">
+<meta name="build-hash" content="ac27c43755">
 <meta name="pdf-worker" content="assets/js/pdf-worker.7f4519e880.js">
-<meta name="companion-model" content="">
 <meta name="repo-url" content="https://github.com/danteiraq/muhadara">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://text.pollinations.ai https://api.soundoftext.com https://files.soundoftext.com http://localhost:* http://127.0.0.1:* https:; media-src 'self' blob: https://files.soundoftext.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <title>مُحاضرة — من ملف PDF إلى محاضرة تفاعلية</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="assets/css/styles.4f878723b4.css">
+<link rel="stylesheet" href="assets/css/styles.d361c479e2.css">
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
@@ -25,20 +24,6 @@
   <source src="assets/garou-background.mp4" type="video/mp4">
 </video>
 <canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
-
-<button type="button" class="anime-tutor" id="anime-tutor" aria-label="مساعدة المحاضرة: اسحبها لتغيير مكانها، واضغط لترى ضحكتها، وانقر مرتين لإعادتها">
-  <span class="anime-bubble" id="anime-bubble-text">جاهزة للشرح!</span>
-  <span class="anime-figure anime-float">
-    <svg class="cosmic-svg" viewBox="0 0 320 400" focusable="false" aria-hidden="true">
-      <use href="#cosmic-fighter"></use>
-    </svg>
-  </span>
-  <canvas class="anime-3d-canvas" id="anime-3d-canvas" aria-hidden="true" hidden></canvas>
-</button>
-
-<button type="button" class="companion-toggle" id="companion-toggle" aria-label="إخفاء المساعدة" aria-pressed="false" title="إخفاء/إظهار المساعدة">
-  <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
-</button>
 
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <!-- مقاتل كوني أصلي: SVG محلي بالكامل، بلا صور أو شعارات خارجية. -->
@@ -558,11 +543,12 @@
 
 <footer class="app-footer">
   <div class="shell footer-inner">
-    <p><strong>مُحاضرة</strong> — تطبيق ويب ثابت، بلا خادم وبلا تتبّع. <span id="footer-version">الإصدار 1.0.0</span></p>
+    <p><strong>مُحاضرة</strong> — تطبيق ويب ثابت، بلا خادم وبلا تتبّع. <span id="footer-version">الإصدار 1.0.0</span><br>© 2026$danteiraq — جميع الحقوق محفوظة، مرخّص بموجب MIT.</p>
     <p class="footer-links">
       <button type="button" class="link-btn" id="footer-help">كيف يعمل؟</button>
       <button type="button" class="link-btn" id="footer-privacy">الخصوصية</button>
-      <a class="link-btn" id="source-link" href="https://github.com/" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a class="link-btn" id="source-link" href="https://github.com/" target="_blank" rel="noopener noreferrer">الكود المصدري</a>
+      <a class="link-btn" href="https://github.com/danteiraq" target="_blank" rel="noopener noreferrer">تواصل المطوّر</a>
     </p>
   </div>
 </footer>
@@ -600,7 +586,7 @@
     <p>زر «شرح الأستاذ + فيديو» يولّد شرحاً جامعياً كاملاً عبر المحرك المختار (السحابي افتراضياً أو Ollama بعد إدخال رابطه)، ويجهّز نص تعليق لكل شريحة، ثم يفتح تبويب الفيديو مع التعليق جاهزاً. اضغط «بدء التسجيل» واختر «صوت التبويب» مع تفعيل مشاركة الصوت ليظهر الصوت داخل الملف. يمكنك تنزيل «نص التعليق» من تبويب الفيديو.</p>
     <p>لعمل Ollama من GitHub Pages: افتح خدمتك عبر رابط HTTPS عام (مثل Cloudflare Tunnel) وضع الرابط في الحقل المخصص؛ لا يمكن لصفحة HTTPS الاتصال بـ <code>http://localhost</code>. ولعمله محلياً افتح الموقع على <code>http://localhost</code> وشغّل <code>ollama serve</code> مع ضبط <code>OLLAMA_ORIGINS</code>. النص المستخرج يُرسل إلى الخادم الذي تحدده فقط، ولا يُرسل ملف PDF.</p>
     <h3>المشهد ثلاثي الأبعاد</h3>
-    <p>الخلفية كرة سلكية وشبكة منظور تتفاعل مع حركة المؤشر، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. ومساعدة أنمي أصلية بضفيرتين سماويتين تبقى معك في كل الموقع، ترمش ويلوّح وتتبع المؤشر بنظراتها وانزياح خفيف، واسحبها لتضعها حيث تريد (يُحفظ مكانها)، واضغط عليها لتضحك، وانقر مرتين لإعادتها؛ كما تضحك عند اكتمال الشرح أو الفيديو. كل الحركة تتوقف تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
+    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية، مع كرة سلكية وشبكة منظور تتفاعل مع حركة المؤشر، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
     <h3 id="help-privacy">الخصوصية</h3>
     <p>لا يوجد خادم للتطبيق. ملف PDF لا يغادر جهازك أبداً. المحرك السحابي وOllama والتعليق السحابي اختيارية وتطلب موافقة صريحة قبل إرسال النص.</p>
     <h3>التعليق الصوتي والتسجيل</h3>
@@ -631,6 +617,6 @@
   <div class="noscript">يحتاج «مُحاضرة» إلى JavaScript لمعالجة الملفات داخل متصفحك. يُرجى تفعيله ثم إعادة تحميل الصفحة.</div>
 </noscript>
 
-<script type="module" src="assets/js/app.fc3361f422.js"></script>
+<script type="module" src="assets/js/app.f1caf0d209.js"></script>
 </body>
 </html>

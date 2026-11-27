@@ -37,7 +37,6 @@ const PATHS = {
   app: path.join(ROOT, 'assets', 'js', 'app.js'),
   worker: path.join(ROOT, 'assets', 'js', 'pdf-worker.js'),
   assets: path.join(ROOT, 'assets'),
-  models: path.join(ROOT, 'assets', 'models'),
   vendorSource: path.join(ROOT, 'node_modules', 'pdfjs-dist', 'build'),
   vendorTarget: path.join(ROOT, 'assets', 'vendor')
 };
@@ -63,28 +62,6 @@ async function exists(target) {
 
 async function ensureDir(target) {
   await mkdir(target, { recursive: true });
-}
-
-/** يكتشف ملف النموذج ثلاثي الأبعاد ويُعيد المسار النسبي، أو سلسلة فارغة. */
-async function detectCompanionModel() {
-  if (!(await exists(PATHS.models))) return '';
-  const entries = await readdir(PATHS.models, { withFileTypes: true });
-  const files = entries
-    .filter((entry) => entry.isFile() && /\.(glb|vrm)$/i.test(entry.name))
-    .map((entry) => entry.name);
-  const preferred = ['companion.glb', 'companion.vrm'].find((name) =>
-    files.some((file) => file.toLowerCase() === name)
-  );
-  const chosen = preferred || files.sort()[0] || '';
-  return chosen ? `assets/models/${chosen}` : '';
-}
-
-/** يحقن مسار النموذج المكتشف في index.html. */
-function injectModelUrl(html, modelUrl) {
-  return html.replace(
-    /(<meta name="companion-model" content=")[^"]*(">)/,
-    `$1${modelUrl}$2`
-  );
 }
 
 /** يحقن رابط المستودع من بيئة GitHub Actions في index.html. */
@@ -183,16 +160,13 @@ async function generateServiceWorker(buildHash) {
 
 async function buildDev() {
   await cp(PATHS.assets, path.join(DIST, 'assets'), { recursive: true });
-  // في وضع التطوير يُجمّع app.js دون تشويش لحلّ مستوردات three/@pixiv.
+  // في وضع التطوير يُجمّع app.js دون تشويش لتسهيل التصحيح.
   const devApp = await bundle(PATHS.app, { minify: false });
   await writeFile(path.join(DIST, 'assets', 'js', 'app.js'), devApp, 'utf8');
   for (const name of ['index.html', 'manifest.webmanifest', 'sw.js']) {
     await copyFile(path.join(ROOT, name), path.join(DIST, name));
   }
-  const modelUrl = await detectCompanionModel();
-  const html = injectRepoUrl(
-    injectModelUrl(await readFile(path.join(DIST, 'index.html'), 'utf8'), modelUrl)
-  );
+  const html = injectRepoUrl(await readFile(path.join(DIST, 'index.html'), 'utf8'));
   await writeFile(path.join(DIST, 'index.html'), html, 'utf8');
   if (await exists(PATHS.nojekyll)) {
     await copyFile(PATHS.nojekyll, path.join(DIST, '.nojekyll'));
@@ -240,18 +214,13 @@ async function buildProd() {
     const source = path.join(ROOT, 'assets', name);
     if (await exists(source)) await copyFile(source, path.join(DIST, 'assets', name));
   }
-  // نموذج الرفيقة ثلاثية الأبعاد (GLB/VRM) إن وُجد.
-  if (await exists(PATHS.models)) {
-    await cp(PATHS.models, path.join(DIST, 'assets', 'models'), { recursive: true });
-  }
   await copyFile(PATHS.manifest, path.join(DIST, 'manifest.webmanifest'));
   if (await exists(PATHS.nojekyll)) {
     await copyFile(PATHS.nojekyll, path.join(DIST, '.nojekyll'));
   }
 
-  const modelUrl = await detectCompanionModel();
   let html = await readFile(PATHS.index, 'utf8');
-  html = injectRepoUrl(injectModelUrl(html, modelUrl))
+  html = injectRepoUrl(html)
     .replace('href="assets/css/styles.css"', `href="${cssFile}"`)
     .replace('src="assets/js/app.js"', `src="${appFile}"`)
     .replace(
