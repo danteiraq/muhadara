@@ -236,7 +236,7 @@ async function buildProd() {
   await writeFile(path.join(DIST, workerFile), workerCode, 'utf8');
   await writeFile(path.join(DIST, cssFile), cssCode, 'utf8');
 
-  for (const name of ['icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png']) {
+  for (const name of ['icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png', 'garou-background.mp4']) {
     const source = path.join(ROOT, 'assets', name);
     if (await exists(source)) await copyFile(source, path.join(DIST, 'assets', name));
   }

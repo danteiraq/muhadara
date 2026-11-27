@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0B1026">
+<meta name="theme-color" content="#060511">
 <meta name="description" content="مُحاضرة: حوّل ملف PDF إلى ملخص وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.">
 <meta name="app-version" content="1.0.0">
 <meta name="app-env" content="dev">
@@ -21,105 +21,18 @@
 </head>
 <body>
 <a class="skip-link" href="#main">تجاوز إلى المحتوى</a>
+<video class="bg-video" id="bg-video" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
+  <source src="assets/garou-background.mp4" type="video/mp4">
+</video>
 <canvas id="bg-3d" class="bg-3d" aria-hidden="true"></canvas>
 
 <button type="button" class="anime-tutor" id="anime-tutor" aria-label="مساعدة المحاضرة: اسحبها لتغيير مكانها، واضغط لترى ضحكتها، وانقر مرتين لإعادتها">
   <span class="anime-bubble" id="anime-bubble-text">جاهزة للشرح!</span>
-  <svg class="anime-figure" viewBox="0 0 240 300" focusable="false" aria-hidden="true">
-    <defs>
-      <linearGradient id="anime-hair" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#67E8F9"/>
-        <stop offset="0.55" stop-color="#22D3EE"/>
-        <stop offset="1" stop-color="#A78BFA"/>
-      </linearGradient>
-      <linearGradient id="anime-tail" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#67E8F9"/>
-        <stop offset="1" stop-color="#8B5CF6"/>
-      </linearGradient>
-      <linearGradient id="anime-coat" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#3730A3"/>
-        <stop offset="1" stop-color="#0B1026"/>
-      </linearGradient>
-      <linearGradient id="anime-skin" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#FFE9D6"/>
-        <stop offset="1" stop-color="#F1C39E"/>
-      </linearGradient>
-      <radialGradient id="anime-blush">
-        <stop offset="0" stop-color="#FB7185" stop-opacity="0.62"/>
-        <stop offset="1" stop-color="#FB7185" stop-opacity="0"/>
-      </radialGradient>
-      <linearGradient id="anime-iris" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#22D3EE"/>
-        <stop offset="1" stop-color="#6D28D9"/>
-      </linearGradient>
-    </defs>
-    <g class="anime-float">
-      <g class="anime-tail-aim left"><g class="anime-tail-sway">
-        <path class="anime-tail" d="M78 104C34 98 20 152 38 222c8 30 34 42 56 22-24-16-30-54-18-90 8-24 18-38 2-50z"/>
-        <path class="anime-hair-shine" d="M56 140q-10 42 8 70"/>
-      </g></g>
-      <g class="anime-tail-aim right"><g class="anime-tail-sway">
-        <path class="anime-tail" d="M162 104c44-6 58 48 40 118-8 30-34 42-56 22 24-16 30-54 18-90-8-24-18-38-2-50z"/>
-        <path class="anime-hair-shine" d="M184 140q10 42-8 70"/>
-      </g></g>
-      <path class="anime-hair-back" d="M56 124C46 56 84 20 120 20c42 0 76 38 64 112l14 76-34-18-14 38-30-26-30 26-14-38-34 18z"/>
-      <path class="anime-skirt" d="M72 232h96l10 54H62z"/>
-      <path class="anime-body" d="M72 206c10-28 28-42 48-42s38 14 48 42l10 60H62z"/>
-      <path class="anime-shirt" d="M104 172h32l-4 42h-24z"/>
-      <path class="anime-collar" d="M96 168l24 30 24-30-12-8h-24z"/>
-      <path class="anime-sleeve-static" d="M78 204q-20 18-22 54"/>
-      <path class="anime-headset-band" d="M66 124a54 54 0 0 1 108 0"/>
-      <g class="anime-head">
-        <ellipse class="anime-ear left" cx="65" cy="126" rx="9" ry="14"/>
-        <ellipse class="anime-ear right" cx="175" cy="126" rx="9" ry="14"/>
-        <ellipse class="anime-face" cx="120" cy="120" rx="56" ry="62"/>
-        <path class="anime-skin-shadow" d="M120 180c-26 0-46-20-50-46 8 24 26 36 50 36s42-12 50-36c-4 26-24 46-50 46z"/>
-        <path class="anime-fringe" d="M60 110c4-56 34-82 60-82 32 0 60 28 58 82-12-22-26-32-40-36l-18 28-16-30c-20 6-34 18-44 38z"/>
-        <path class="anime-side-lock left" d="M64 102c-12 36-8 74 10 96 2-36 8-64 18-82z"/>
-        <path class="anime-side-lock right" d="M176 102c12 36 8 74-10 96-2-36-8-64-18-82z"/>
-        <path class="anime-hair-shine" d="M86 52q20-18 44-14"/>
-        <path class="anime-hairclip" d="M74 82l14-8 4 12-14 8z"/>
-        <path class="anime-brow" d="M82 98q14-8 28-2M130 96q14-6 28 2"/>
-        <g class="anime-eyes">
-          <ellipse class="anime-eye" cx="96" cy="124" rx="10" ry="14"/>
-          <ellipse class="anime-eye" cx="144" cy="124" rx="10" ry="14"/>
-          <g class="anime-look">
-            <circle class="anime-pupil" cx="98" cy="126" r="5.5"/>
-            <circle class="anime-pupil" cx="146" cy="126" r="5.5"/>
-            <circle class="anime-shine" cx="93" cy="119" r="2.4"/>
-            <circle class="anime-shine" cx="141" cy="119" r="2.4"/>
-          </g>
-          <path class="anime-lash" d="M84 116q12-12 24-2M132 114q12-10 24 2"/>
-          <g class="anime-happy-eyes">
-            <path d="M85 126q11-13 22 0"/>
-            <path d="M133 126q11-13 22 0"/>
-          </g>
-        </g>
-        <path class="anime-nose" d="M120 132q-3 7 2 8"/>
-        <path class="anime-mouth anime-smile" d="M108 151q12 12 24 0"/>
-        <path class="anime-mouth anime-laugh-mouth" d="M105 147q15 5 30 0-3 21-15 21t-15-21z"/>
-        <ellipse class="anime-cheek" cx="78" cy="145" rx="11" ry="7"/>
-        <ellipse class="anime-cheek" cx="162" cy="145" rx="11" ry="7"/>
-      </g>
-      <circle class="anime-headset-cup left" cx="64" cy="128" r="10"/>
-      <circle class="anime-headset-cup right" cx="176" cy="128" r="10"/>
-      <path class="anime-mic" d="M176 140q-2 26-26 30"/>
-      <circle class="anime-mic-tip" cx="149" cy="170" r="4"/>
-      <g class="anime-arm">
-        <path class="anime-sleeve" d="M166 200q30-16 38-52"/>
-        <circle class="anime-hand" cx="204" cy="146" r="11"/>
-      </g>
-      <path class="anime-pointer" d="M204 146l18-46"/>
-      <circle class="anime-sparkle s1" cx="30" cy="74" r="4"/>
-      <circle class="anime-sparkle s2" cx="208" cy="78" r="3"/>
-      <g class="anime-burst">
-        <circle cx="24" cy="124" r="3"/>
-        <circle cx="212" cy="116" r="3.5"/>
-        <circle cx="46" cy="44" r="2.5"/>
-        <circle cx="196" cy="50" r="2.5"/>
-      </g>
-    </g>
-  </svg>
+  <span class="anime-figure anime-float">
+    <svg class="cosmic-svg" viewBox="0 0 320 400" focusable="false" aria-hidden="true">
+      <use href="#cosmic-fighter"></use>
+    </svg>
+  </span>
   <canvas class="anime-3d-canvas" id="anime-3d-canvas" aria-hidden="true" hidden></canvas>
 </button>
 
@@ -128,6 +41,66 @@
 </button>
 
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <!-- مقاتل كوني أصلي: SVG محلي بالكامل، بلا صور أو شعارات خارجية. -->
+  <symbol id="cosmic-fighter" viewBox="0 0 320 400">
+    <defs>
+      <radialGradient id="cf-aura" cx="50%" cy="48%" r="52%">
+        <stop offset="0" stop-color="#ff3d6e" stop-opacity=".72"/>
+        <stop offset=".42" stop-color="#a855f7" stop-opacity=".3"/>
+        <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="cf-energy" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#ff2d55"/>
+        <stop offset=".5" stop-color="#f472b6"/>
+        <stop offset="1" stop-color="#a855f7"/>
+      </linearGradient>
+      <linearGradient id="cf-armor" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#2b1b54"/>
+        <stop offset=".55" stop-color="#120c2e"/>
+        <stop offset="1" stop-color="#070514"/>
+      </linearGradient>
+      <linearGradient id="cf-hair" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#fff1f4"/>
+        <stop offset=".5" stop-color="#f0abfc"/>
+        <stop offset="1" stop-color="#a855f7"/>
+      </linearGradient>
+      <linearGradient id="cf-face" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#3b205e"/>
+        <stop offset="1" stop-color="#150a2e"/>
+      </linearGradient>
+      <filter id="cf-blur" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="12"/>
+      </filter>
+      <filter id="cf-glow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="2.6" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <ellipse cx="160" cy="206" rx="138" ry="168" fill="url(#cf-aura)" filter="url(#cf-blur)"/>
+    <g fill="none" stroke="url(#cf-energy)" stroke-width="2" opacity=".72">
+      <ellipse cx="160" cy="204" rx="118" ry="150" transform="rotate(-14 160 204)" stroke-dasharray="6 18"/>
+      <ellipse cx="160" cy="204" rx="96" ry="128" transform="rotate(22 160 204)" stroke-dasharray="3 22" opacity=".6"/>
+      <path d="M44 258C20 196 46 126 96 92M276 258c24-62-2-132-52-166" stroke-linecap="round" opacity=".5"/>
+    </g>
+    <g fill="url(#cf-energy)" opacity=".9">
+      <circle cx="46" cy="112" r="3"/><circle cx="274" cy="138" r="4"/>
+      <circle cx="68" cy="300" r="2.5"/><circle cx="256" cy="314" r="3"/>
+      <circle cx="160" cy="34" r="2.5"/><circle cx="292" cy="224" r="2"/>
+    </g>
+    <path d="M108 172 58 348l54-30 48 52 48-52 54 30-50-176z" fill="url(#cf-armor)" opacity=".88"/>
+    <path d="M112 184h96l24 118H88z" fill="url(#cf-armor)" stroke="url(#cf-energy)" stroke-width="2"/>
+    <path d="M112 196l48 18 48-18-8 54-40 20-40-20z" fill="#241344" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>
+    <path d="M124 212l36 10 36-10M128 230l32 8 32-8M132 248l28 7 28-7" fill="none" stroke="#fb7185" stroke-width="2" opacity=".7"/>
+    <path d="M112 188 70 224 52 306l28 8 28-72 36-32zM208 188l42 36 18 82-28 8-28-72-36-32z" fill="url(#cf-armor)" stroke="url(#cf-energy)" stroke-width="2"/>
+    <path d="M56 302c-4 16-2 30 4 42l24-8-4-38zM264 302c4 16 2 30-4 42l-24-8 4-38z" fill="#1c1038" stroke="#f472b6" stroke-width="1.5"/>
+    <path d="M126 296h68l16 74h-38l-10-40-10 40h-38z" fill="#150c2d" stroke="url(#cf-energy)" stroke-width="2"/>
+    <path d="M130 92h60l12 42-18 34h-48l-18-34z" fill="url(#cf-face)" stroke="url(#cf-energy)" stroke-width="2"/>
+    <path d="M120 108 96 66l34 20 8-40 16 30 22-36 6 44 34-18-24 42-12 18-8-26-10 24-12-24-10 24z" fill="url(#cf-hair)" stroke="#fbcfe8" stroke-width="1.5"/>
+    <path d="M112 104l16 16M208 104l-16 16M160 50v28" fill="none" stroke="#fff1f4" stroke-width="2" opacity=".7"/>
+    <path d="M136 128h18l-6 6h-8zM166 128h18l-4 6h-8z" fill="#ff2d55" filter="url(#cf-glow)"/>
+    <path d="M150 154q10 6 20 0" fill="none" stroke="#f9a8d4" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M104 178 78 146M216 178l26-32" fill="none" stroke="url(#cf-energy)" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  </symbol>
   <symbol id="i-logo" viewBox="0 0 48 48">
     <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#logo-grad)"/>
     <rect x="12" y="13" width="8" height="18" rx="2.4" fill="#0B1026"/>
@@ -217,16 +190,17 @@
       </ul>
     </div>
     <div class="hero-card" aria-hidden="true">
-      <div class="mini-slide" aria-hidden="true">
-        <div class="mini-top"><span class="mini-kicker">ملخص منظم</span><span class="mini-count">01 / 12</span></div>
-        <div class="mini-title">مقدمة في تعلّم الآلة</div>
-        <div class="mini-line w-90"></div>
-        <div class="mini-line w-72"></div>
-        <div class="mini-bullets">
-          <span></span><span></span><span></span>
-        </div>
+      <div class="hero-art">
+        <div class="hero-nebula"></div>
+        <div class="hero-orbit orbit-one"></div>
+        <div class="hero-orbit orbit-two"></div>
+        <span class="hero-star star-one"></span>
+        <span class="hero-star star-two"></span>
+        <span class="hero-star star-three"></span>
+        <svg class="hero-fighter" viewBox="0 0 320 400">
+          <use href="#cosmic-fighter"></use>
+        </svg>
       </div>
-      <div class="mini-glow" aria-hidden="true"></div>
     </div>
   </section>
 

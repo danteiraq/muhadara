@@ -160,6 +160,7 @@ function updateSourceLink() {
 
 const ELEMENT_IDS = [
   'bg-3d',
+  'bg-video',
   'anime-tutor',
   'anime-bubble-text',
   'anime-3d-canvas',
@@ -419,6 +420,25 @@ function clearTilt(node) {
   if (!node) return;
   node.style.removeProperty('--tilt-x');
   node.style.removeProperty('--tilt-y');
+}
+
+/** الخلفية الفيديو تعمل بصمت، وتتوقف لمن يفضّل تقليل الحركة أو عند إخفاء التبويب. */
+function setupBackgroundVideo() {
+  const video = dom.bgVideo;
+  if (!video) return;
+  video.muted = true;
+  video.defaultMuted = true;
+  if (state.reducedMotion) {
+    video.pause();
+    return;
+  }
+  video.play?.().catch(() => {
+    /* بعض المتصفحات يؤخر التشغيل حتى أول تفاعل؛ الخلفية المتدرجة تبقى بديلاً. */
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) video.pause();
+    else video.play?.().catch(() => {});
+  });
 }
 
 function setupInterface3D() {
@@ -2511,6 +2531,7 @@ async function init() {
   });
   state.extractor = new PdfExtractor(getMeta('pdf-worker', 'assets/js/pdf-worker.js'));
   setupInterface3D();
+  setupBackgroundVideo();
   setupAnimeCompanion();
 
   const build = getBuildInfo();

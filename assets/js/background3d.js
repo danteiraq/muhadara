@@ -8,8 +8,8 @@ const TAU = Math.PI * 2;
 
 function themeColors(isLight) {
   return isLight
-    ? { line: '14, 116, 144', accent: '109, 40, 217', alpha: 0.14 }
-    : { line: '34, 211, 238', accent: '167, 139, 250', alpha: 0.22 };
+    ? { line: '190, 18, 60', accent: '109, 40, 217', alpha: 0.1 }
+    : { line: '255, 61, 110', accent: '168, 85, 247', alpha: 0.16 };
 }
 
 function project(x, y, z, cx, cy, radius, perspective = 3.4) {
