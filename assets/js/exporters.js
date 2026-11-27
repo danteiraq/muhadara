@@ -98,7 +98,7 @@ export function buildMarkdown(doc) {
   }
 
   if (questions.length) {
-    lines.push('## الإجابات النموذجية', '');
+    lines.push('## الأجوبة من النص', '');
     questions.forEach((question, index) => {
       lines.push(`**${index + 1}.** ${question.answer}`, '');
     });
@@ -216,7 +216,7 @@ ${(section.bulletsEn || []).length ? `<ul class="en">${section.bulletsEn.map((bu
     .join('\n');
 
   const answersHtml = questions.length
-    ? `<section class="answers"><h2>الإجابات النموذجية</h2><ol>${questions
+    ? `<section class="answers"><h2>الأجوبة من النص</h2><ol>${questions
         .map((question) => `<li>${h(question.answer)}</li>`)
         .join('')}</ol></section>`
     : '';

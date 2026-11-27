@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#060511">
-<meta name="description" content="مُحاضرة: حوّل ملف PDF إلى ملخص وأسئلة وشرح وترجمة، وشرائح متحركة، وفيديو WebM بتعليق صوتي — داخل متصفحك دون رفع الملف إلى أي خادم.">
+<meta name="description" content="مُحاضرة: حوّل PDF إلى ملخص وأسئلة وشرح بالعربي العراقي داخل متصفحك، مع شرائح وفيديو WebM صامت ونطق عربي مباشر، بلا سحابة ولا رفع للملف.">
 <meta name="app-version" content="1.0.0">
 <meta name="app-env" content="dev">
 <meta name="build-hash" content="dev">
 <meta name="pdf-worker" content="assets/js/pdf-worker.js">
 <meta name="repo-url" content="">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://text.pollinations.ai https://api.soundoftext.com https://files.soundoftext.com http://localhost:* http://127.0.0.1:* https:; media-src 'self' blob: https://files.soundoftext.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'">
 <title>مُحاضرة — من ملف PDF إلى محاضرة تفاعلية</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -100,17 +100,17 @@
 <main id="main" class="shell">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> تطبيق عربي يعمل بالكامل في متصفحك</p>
-      <h1 id="hero-title">حوّل محاضرتك من <span class="grad">PDF</span> إلى درس متكامل</h1>
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> تطبيق عربي يشتغل كله بمتصفحك</p>
+      <h1 id="hero-title">حوّل محاضرتك من <span class="grad">PDF</span> إلى شرح عربي جاهز</h1>
       <p class="lede">
-        ملخص منظم، أسئلة مراجعة، شرح مفصّل، أو ترجمة عربية — ثم شرائح متحركة بدقة 1920×1080 وفيديو WebM
-        بتعليق صوتي. لا يُرفع ملفك إلى أي خادم، ولا حاجة إلى تسجيل أو مفاتيح API.
+        ملخص، أسئلة مراجعة وشرح مفصّل باللهجة العراقية من النص نفسه — بعدين شرائح متحركة بدقة 1920×1080 وفيديو WebM
+        صامت مع نطق عربي مباشر أثناء العرض. حتى النص الإنجليزي نشرحه بالعربي. لا سحابة، لا رفع للملف، ولا مفاتيح API.
       </p>
       <ul class="feature-chips" role="list">
         <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg> خصوصية كاملة</li>
         <li><svg class="icon" aria-hidden="true"><use href="#i-slides"></use></svg> ٧ أنواع شرائح</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg> فيديو بصوت</li>
-        <li><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> يعمل دون إنترنت</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg> نطق مباشر</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg> يشتغل بلا إنترنت</li>
       </ul>
     </div>
     <div class="hero-card" aria-hidden="true">
@@ -139,7 +139,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
         </div>
         <p class="dropzone-title">اسحب ملف PDF وأفلته هنا</p>
-        <p class="dropzone-hint" id="drop-hint">أو اضغط لاختيار ملف من جهازك. تُقرأ الملفات محلياً داخل المتصفح ولا تُرسل إلى أي خادم.</p>
+        <p class="dropzone-hint" id="drop-hint">أو اضغط لاختيار ملف من جهازك. الملف يُقرأ محلياً داخل المتصفح وما يُرسل لأي خادم.</p>
         <button type="button" class="btn btn-ghost" id="browse-btn">اختيار ملف</button>
       </div>
 
@@ -185,52 +185,15 @@
 
       <div class="options-grid">
         <div class="option-block">
-          <span class="option-label" id="engine-label">محرك المعالجة</span>
-          <div class="segmented" id="engine-group" role="group" aria-labelledby="engine-label">
-            <button type="button" class="seg-btn" data-engine="local" aria-pressed="true">
-              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
-              محلي
-            </button>
-            <button type="button" class="seg-btn" data-engine="cloud" aria-pressed="false">
-              <svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg>
-              سحابي
-            </button>
-            <button type="button" class="seg-btn" data-engine="ollama" aria-pressed="false">
-              <svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>
-              Ollama
-            </button>
-          </div>
-          <p class="option-hint" id="engine-hint">TF-IDF محلي: سريع، بلا إنترنت، استخراجي.</p>
-        </div>
-
-        <div class="option-block" id="ollama-settings" hidden>
-          <label class="option-label" for="ollama-url">عنوان خادم Ollama</label>
-          <input id="ollama-url" class="select" type="url" value="http://localhost:11434" dir="ltr" spellcheck="false" autocomplete="off">
-          <label class="option-label" for="ollama-model">اسم النموذج</label>
-          <input id="ollama-model" class="select" type="text" value="llama3.2" dir="ltr" spellcheck="false" autocomplete="off" list="ollama-models">
-          <datalist id="ollama-models"></datalist>
-          <p class="option-hint" id="ollama-hint">على GitHub Pages استخدم رابطاً عاماً بـ HTTPS. على localhost استخدم http://localhost:11434 مع ضبط OLLAMA_ORIGINS.</p>
-          <button type="button" class="btn btn-sm btn-ghost" id="probe-ollama">فحص Ollama وتحميل النماذج</button>
+          <span class="option-label">محرك المعالجة</span>
+          <p class="option-hint" id="engine-hint">استخراجي محلي: يقرأ النص وينظّمه بالعربي العراقي داخل المتصفح. حتى الإنجليزي يشرحه بالعربي، بلا سحابة وبلا نماذج مُنزَّلة.</p>
         </div>
 
         <div class="option-block">
-          <label class="option-label" for="narration-select">التعليق الصوتي</label>
+          <label class="option-label" for="narration-select">الشرح الصوتي</label>
           <select id="narration-select" class="select"></select>
           <p class="option-hint" id="narration-hint"></p>
         </div>
-
-        <div class="option-block">
-          <label class="option-label" for="capture-select">مصدر صوت التسجيل</label>
-          <select id="capture-select" class="select"></select>
-          <p class="option-hint" id="capture-hint"></p>
-        </div>
-      </div>
-
-      <div class="consent-row" id="cloud-consent-wrap" hidden>
-        <label class="checkbox">
-          <input type="checkbox" id="cloud-consent">
-          <span id="ai-consent-text">أوافق على إرسال النص المستخرج فقط إلى المحرك السحابي.</span>
-        </label>
       </div>
 
       <div class="actions-row">
@@ -238,7 +201,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
           ابدأ المعالجة
         </button>
-        <button type="button" class="btn btn-ghost" id="professor-btn" title="يولّد شرحاً بأسلوب أستاذ جامعي عبر الذكاء الاصطناعي، ثم يجهّز التعليق الصوتي للفيديو.">
+        <button type="button" class="btn btn-ghost" id="professor-btn" title="ينظّم النص محلياً بأسلوب أستاذ وشرح عراقي، ويهيّئ نص الشرح للنطق المباشر.">
           <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
           شرح الأستاذ + فيديو
         </button>
@@ -247,7 +210,7 @@
 
       <p class="privacy-note">
         <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
-        <span>الملف يبقى على جهازك. المحرك السحابي وOllama اختياريان ولا يُستخدمان إلا بموافقتك الصريحة.</span>
+        <span>كل شيء يصير داخل المتصفح: لا سحابة، ولا مفاتيح API، ولا إرسال للنص أو الملف. النتائج تُخزَّن محلياً حتى ما تُعاد المعالجة.</span>
       </p>
     </div>
 
@@ -259,7 +222,7 @@
           <span class="status-val" id="status-engine">محلي</span>
         </li>
         <li>
-          <span class="status-key">التعليق الصوتي</span>
+          <span class="status-key">الشرح الصوتي</span>
           <span class="status-val" id="tts-status">جارٍ الفحص…</span>
         </li>
         <li>
@@ -270,14 +233,18 @@
           <span class="status-key">التخزين المحلي</span>
           <span class="status-val" id="db-status">جارٍ الفحص…</span>
         </li>
+        <li>
+          <span class="status-key">كاش النتائج</span>
+          <span class="status-val" id="cache-status">جارٍ الفحص…</span>
+        </li>
       </ul>
       <div class="info-actions">
-        <button type="button" class="btn btn-sm btn-ghost" id="probe-cloud">فحص المحرك السحابي</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="clear-cache">تفريغ الكاش</button>
         <button type="button" class="btn btn-sm btn-ghost" id="open-history-2">سجل المحاضرات</button>
       </div>
       <div class="info-note">
         <p><strong>ماذا يحدث لملفك؟</strong></p>
-        <p>يُقرأ PDF داخل عامل ويب (Web Worker) محلي. لا يوجد خادم للتطبيق، ولا قاعدة بيانات خارجية، ولا تتبّع.</p>
+        <p>يُقرأ PDF داخل عامل ويب (Web Worker) محلي. لا يوجد خادم، ولا قاعدة بيانات خارجية، ولا اتصال شبكي، ولا تتبّع.</p>
         <p class="build-line" id="build-badge">الإصدار: 1.0.0</p>
       </div>
     </aside>
@@ -386,7 +353,7 @@
               <video id="record-preview" controls playsinline preload="metadata" hidden></video>
               <div class="video-placeholder" id="video-placeholder">
                 <svg class="icon" aria-hidden="true"><use href="#i-video"></use></svg>
-                <p>سجّل فيديو WebM للشرائح مع التعليق الصوتي.</p>
+                <p>سجّل فيديو WebM للشرائح بصوت الشرح العربي المباشر.</p>
                 <p class="muted">اختر مصدر الصوت المناسب من إعدادات المعالجة، ثم ابدأ التسجيل.</p>
               </div>
             </div>
@@ -403,9 +370,9 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                 تنزيل الفيديو
               </button>
-              <button type="button" class="btn btn-ghost" id="download-narration" disabled title="نص التعليق موزّعاً على الشرائح مع أزمنة ظهورها.">
+              <button type="button" class="btn btn-ghost" id="download-narration" disabled title="نص الشرح العربي موزّعاً على الشرائح مع أزمنة ظهورها.">
                 <svg class="icon" aria-hidden="true"><use href="#i-doc"></use></svg>
-                نص التعليق
+                نص الشرح
               </button>
             </div>
             <div class="record-progress">
@@ -414,7 +381,6 @@
               </div>
               <div class="record-meta">
                 <span id="record-time">٠٠:٠٠ / ٠٠:٠٠</span>
-                <span class="level-meter" aria-hidden="true"><span class="level-fill" id="record-level"></span></span>
               </div>
             </div>
             <p class="record-status" id="record-status" aria-live="polite"></p>
@@ -426,7 +392,7 @@
             <p class="side-text" id="record-capture-note"></p>
             <ul class="tips-list" role="list">
               <li>أبقِ التبويب مرئياً أثناء التسجيل.</li>
-              <li>عند اختيار «صوت التبويب»، فعّل مشاركة الصوت في نافذة المشاركة.</li>
+              <li>الشرح يُسمع مباشرة من المتصفح، ولا يُدمج داخل ملف WebM.</li>
               <li>لإيقاف التسجيل مبكراً اضغط «إيقاف التسجيل»، وسيُحفظ ما سُجّل.</li>
             </ul>
           </aside>
@@ -511,22 +477,22 @@
   </div>
   <div class="help-body">
     <ol class="help-steps">
-      <li><strong>ارفع PDF:</strong> يُقرأ الملف داخل عامل ويب محلي، ويُستخرج النص صفحة بصفحة.</li>
-      <li><strong>اختر الوضع:</strong> ملخص، أسئلة، شرح كامل، شرح الأستاذ بالذكاء الاصطناعي، أو ترجمة عربية فصحى.</li>
-      <li><strong>اختر المحرك:</strong> السحابي افتراضياً على HTTPS، أو Ollama برابط تختاره، أو المحلي (TF-IDF) بلا إنترنت.</li>
-      <li><strong>راجع النتيجة:</strong> المحتوى، الشرائح السبعة ثلاثية الأبعاد، ثم سجّل الفيديو وصدّر ما تريد.</li>
+      <li><strong>ارفع PDF:</strong> الملف يُقرأ بعامل ويب محلي، ويُستخرج النص صفحة بصفحة.</li>
+      <li><strong>اختر الوضع:</strong> ملخص، أسئلة، شرح كامل، شرح الأستاذ، شرح عربي مع مصطلحات، أو شرح عربي لنص إنجليزي.</li>
+      <li><strong>المعالجة:</strong> محرك استخراجي محلي (TF-IDF) داخل المتصفح؛ الشرح كله بالعربي العراقي، حتى لو النص الأصلي إنجليزي. ما في نموذج سحابي ولا مُنزَّل، ولا إرسال للنص.</li>
+      <li><strong>راجع النتيجة:</strong> المحتوى والشرائح السبعة، بعدين شغّل النطق المباشر أو سجّل فيديو WebM صامت وصدّر اللي تبيه.</li>
+      <li><strong>إعادة الاستخدام:</strong> نتيجة كل ملف ووضع تُحفظ بـ IndexedDB؛ لو أعطيت نفس الملف مرة ثانية ما تُعاد المعالجة، بل تُستعاد النتيجة فوراً.</li>
     </ol>
-    <h3>شرح الأستاذ بالذكاء الاصطناعي وOllama</h3>
-    <p>زر «شرح الأستاذ + فيديو» يولّد شرحاً جامعياً كاملاً عبر المحرك المختار (السحابي افتراضياً أو Ollama بعد إدخال رابطه)، ويجهّز نص تعليق لكل شريحة، ثم يفتح تبويب الفيديو مع التعليق جاهزاً. اضغط «بدء التسجيل» واختر «صوت التبويب» مع تفعيل مشاركة الصوت ليظهر الصوت داخل الملف. يمكنك تنزيل «نص التعليق» من تبويب الفيديو.</p>
-    <p>لعمل Ollama من GitHub Pages: افتح خدمتك عبر رابط HTTPS عام (مثل Cloudflare Tunnel) وضع الرابط في الحقل المخصص؛ لا يمكن لصفحة HTTPS الاتصال بـ <code>http://localhost</code>. ولعمله محلياً افتح الموقع على <code>http://localhost</code> وشغّل <code>ollama serve</code> مع ضبط <code>OLLAMA_ORIGINS</code>. النص المستخرج يُرسل إلى الخادم الذي تحدده فقط، ولا يُرسل ملف PDF.</p>
+    <h3>شمعنى «محلي» هنا؟</h3>
+    <p>المحرك يختصر النص، يختار الجمل الأهم، يبني الأسئلة من النص نفسه، ويتعرّف على المادة بقاموس داخلي. هذا تحليل استخراجي صادق، مو نموذج توليدي؛ ما يترجم ترجمة كاملة ولا يخترع معلومات من برّه الملف.</p>
     <h3>الهوية البصرية</h3>
-    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية ونجوم دقيقة، والبطاقات تميل بخففة عند المرور عليها، والشرائح نفسها تتضمن عمقاً ثلاثي الأبعاد داخل فيديو WebM. تتوقف الحركة تلقائياً عند تفعيل «تقليل الحركة» في النظام.</p>
+    <p>خلفية فيديو محلية هادئة بسُدم حمراء وبنفسجية ونجوم دقيقة، وبطاقات زجاجية بحواف متوهجة. الحركة توقف تلقائياً لو فعّلت «تقليل الحركة» بالنظام.</p>
     <h3 id="help-privacy">الخصوصية</h3>
-    <p>لا يوجد خادم للتطبيق. ملف PDF لا يغادر جهازك أبداً. المحرك السحابي وOllama والتعليق السحابي اختيارية وتطلب موافقة صريحة قبل إرسال النص.</p>
-    <h3>التعليق الصوتي والتسجيل</h3>
-    <p>يُختار التعليق تلقائياً: صوت المتصفح، ثم الخدمة السحابية، ثم بدون تعليق. لتسجيل صوت التعليق داخل الفيديو، اختر «صوت التبويب» (Chrome/Edge على الحاسوب) أو الميكروفون. صوت المتصفح وحده لا يُلتقط تلقائياً.</p>
+    <p>ما في خادم للتطبيق ولا أي اتصال خارجي. ملف PDF والنص المستخرج والنتائج كلها تبقى داخل المتصفح بجهازك. تقدر تفريغ الكاش أو تمسح السجل أي وقت.</p>
+    <h3>الشرح الصوتي والتسجيل</h3>
+    <p>المتصفح ينطق الشرح العربي مباشرة عبر <code>speechSynthesis</code> أثناء العرض، بلا إنترنت وبلا التقاط صوت. ملف WebM الناتج صامت؛ دايماً يُقال لك ذلك، وتقدر تنزّل «نص الشرح» مع الفيديو.</p>
     <h3>المتصفحات</h3>
-    <p>يُنصح بـ Chrome أو Edge أو Firefox حديث. تسجيل WebM غير مدعوم في Safari القديم، وتُعرض رسالة واضحة عند عدم الدعم.</p>
+    <p>يفضّل Chrome أو Edge أو Firefox حديث. تسجيل WebM غير مدعوم بـ Safari القديم، وتظهر رسالة واضحة عند عدم الدعم.</p>
     <h3>اختصارات</h3>
     <p><kbd>مسافة</kbd> تشغيل/إيقاف معاينة الشرائح، <kbd>←</kbd> و<kbd>→</kbd> للتنقل بين الشرائح عند تركيز المعاينة.</p>
     <p class="muted">مُحاضرة إصدار <span id="help-version">1.0.0</span> — رخصة MIT.</p>

@@ -19,18 +19,9 @@ function narration(text, limit = 340) {
   return truncate(normalizeWhitespace(text), limit);
 }
 
-/** يضيف جملة إنجليزية قصيرة بعد التعليق العربي في الوضع ثنائي اللغة. */
-function bilingualNarration(doc, arabicText, englishText, limit = 520) {
-  const arabic = narration(arabicText, Math.min(360, limit));
-  if (!doc.bilingual || !englishText) return arabic;
-  const remaining = Math.max(60, limit - arabic.length - 16);
-  const english = narration(englishText, remaining);
-  return english ? `${arabic} In English: ${english}` : arabic;
-}
-
-function englishSummary(doc) {
-  const items = (doc.sections || []).flatMap((section) => section.bulletsEn || section.paragraphsEn || []);
-  return items.slice(0, 4).join(' ');
+/** التعليق كله عربي، حتى في الوضع الذي يعرض مصطلحات إنجليزية على الشريحة. */
+function bilingualNarration(doc, arabicText, _englishText, limit = 520) {
+  return narration(arabicText, Math.min(360, limit));
 }
 
 function makeSlide(type, data) {
@@ -84,18 +75,18 @@ function chunk(items, size) {
 function buildCover(doc) {
   const modeLabel = MODE_MAP[doc.mode]?.short || 'محاضرة';
   const introByMode = {
-    summary: 'نقدّم لكم ملخصاً منظماً لأهم أفكارها.',
-    questions: 'نستعرض معاً أسئلة مراجعة تغطي أهم أفكارها.',
-    explain: 'نقدّم شرحاً مفصلاً يغطي أفكارها خطوة بخطوة.',
-    professor: 'نقدّم شرحاً أكاديمياً بأسلوب الأستاذ الجامعي، مع أمثلة وأسئلة تحقق وخلاصة.',
-    bilingual: 'نشرح المادة بالعربية والإنجليزية جنباً إلى جنب، مع تحديد موضوع المحاضرة.',
-    translate: 'نقدّم نسخة عربية منظمة لمحتواها.'
+    summary: 'نلخّص لكم أهم الأفكار بسرعة.',
+    questions: 'بنمرّ على أسئلة مراجعة تغطي أهم الأفكار.',
+    explain: 'نشرح الأفكار خطوة بخطوة كما جاية بالملف.',
+    professor: 'نشرح المادة بأسلوب الأستاذ، مع أمثلة وأسئلة تحقق وخلاصة.',
+    bilingual: 'الشرح كله بالعربي، والمصطلحات الإنجليزية نوضّحها بالعربي.',
+    translate: 'النص الإنجليزي بنشرحه بالعربي، بلا ترجمة حرفية.'
   };
   return makeSlide('cover', {
     kicker: doc.subject ? `${modeLabel} • ${doc.subject.ar}` : modeLabel,
     title: doc.title,
     subtitle: doc.subtitle,
-    english: doc.bilingual && doc.titleEn ? [doc.titleEn] : [],
+    english: [],
     meta: {
       pages: doc.source?.pages || 0,
       engine: ENGINE_LABELS[doc.engine] || ENGINE_LABELS.local,
@@ -103,8 +94,8 @@ function buildCover(doc) {
     },
     narration: bilingualNarration(
       doc,
-      `مرحباً بكم في محاضرة «${doc.title}». ${introByMode[doc.mode] || ''}`,
-      doc.titleEn ? `Welcome to this lecture on ${doc.titleEn}.` : ''
+      `أهلاً بكم بمحاضرة «${doc.title}». ${introByMode[doc.mode] || ''}`,
+      ''
     )
   });
 }
@@ -116,22 +107,20 @@ function buildSectionSlides(doc, section, index) {
 
   const summaryLine =
     truncate(bullets[0] || (section.paragraphs || [])[0] || '', 150) ||
-    'نستعرض في هذا القسم الأفكار الأساسية والتفاصيل المهمة.';
+    'بنمرّ بالقسم هذا على الأفكار الأساسية والتفاصيل المهمة.';
   const spokenParagraphs = (section.paragraphs || [])
     .map((paragraph) => String(paragraph || '').trim())
-    .filter((paragraph) => paragraph.length > 20);
+    .filter((paragraph) => paragraph.length > 20 && /[\u0600-\u06FF]/.test(paragraph));
   const sectionNarration =
     doc.mode === 'professor' && spokenParagraphs.length
       ? `${heading}. ${spokenParagraphs.join(' ')}`
-      : `ننتقل إلى ${heading}. ${summaryLine}`;
+      : `ننتقل لـ ${heading}. ${summaryLine}`;
   slides.push(
     makeSlide('section', {
       kicker: `القسم ${index + 1}`,
       title: heading,
       subtitle: summaryLine,
-      english: doc.bilingual
-        ? [section.headingEn || '', ...(section.paragraphsEn || []).slice(0, 1)].filter(Boolean)
-        : [],
+      english: [],
       narration: bilingualNarration(
         doc,
         sectionNarration,
@@ -150,13 +139,13 @@ function buildSectionSlides(doc, section, index) {
           kicker: heading,
           title: groupIndex === 0 ? 'أهم النقاط' : `أهم النقاط (${groupIndex + 1})`,
           bullets: group,
-          english: doc.bilingual ? (englishGroups[groupIndex] || []).slice(0, group.length) : [],
+          english: [],
           narration: bilingualNarration(
             doc,
-            `${groupIndex === 0 ? 'أهم النقاط في' : 'وتكملة النقاط في'} ${heading}: ${group
+            `${groupIndex === 0 ? 'أهم النقاط بـ' : 'ونكمل النقاط بـ'} ${heading}: ${group
               .slice(0, 3)
               .join('؛ ')}.`,
-            (englishGroups[groupIndex] || []).slice(0, 3).join(' ')
+            ''
           )
         })
       );
@@ -171,11 +160,11 @@ function buildSectionSlides(doc, section, index) {
         title: definition.term,
         term: definition.term,
         definition: definition.definition,
-        english: doc.bilingual && definition.termEn ? [definition.termEn] : [],
+        english: [],
         narration: bilingualNarration(
           doc,
           `تعريف ${definition.term}: ${truncate(definition.definition, 230)}`,
-          definition.termEn || ''
+          ''
         )
       })
     );
@@ -189,7 +178,7 @@ function buildSectionSlides(doc, section, index) {
         title: 'سؤال',
         question: question.question,
         answer: question.answer,
-        narration: `سؤال: ${truncate(question.question, 160)}. الإجابة: ${truncate(
+        narration: `سؤال: ${truncate(question.question, 160)}. الجواب من النص: ${truncate(
           question.answer,
           190
         )}`
@@ -207,13 +196,13 @@ function buildFallbackDefinitions(doc, count = 2) {
     if (result.length >= count) break;
     const definition =
       term.gloss ||
-      `مصطلح محوري ورد في المحاضرة، ويُفهم من سياق الحديث عن «${doc.title}».`;
+      `مصطلح محوري بالملف، ومعناه يتبين من سياق الحديث عن «${doc.title}».`;
     result.push({ term: term.term, definition });
   }
   if (!result.length) {
     result.push({
       term: 'الفكرة المحورية',
-      definition: `تدور المحاضرة حول «${doc.title}»، وتتناول أفكارها الأساسية وتطبيقاتها.`
+      definition: `المحاضرة تدور حول «${doc.title}»، وتغطي أفكارها الأساسية وتطبيقاتها.`
     });
   }
   return result;
@@ -225,16 +214,16 @@ function buildFallbackQuestions(doc, count = 2) {
   for (const term of terms) {
     if (result.length >= count) break;
     result.push({
-      question: `ما المقصود بـ «${term.term}» في سياق المحاضرة؟`,
+      question: `شمعنى «${term.term}» بسياق المحاضرة؟`,
       answer:
         term.gloss ||
-        `مصطلح محوري في محاضرة «${doc.title}»، ويُفهم من خلال السياق والأمثلة الواردة فيها.`
+        `مصطلح محوري بمحاضرة «${doc.title}»، ومعناه يتبين من السياق والأمثلة اللي بها.`
     });
   }
   if (!result.length) {
     result.push({
-      question: `ما الفكرة العامة التي تعالجها محاضرة «${doc.title}»؟`,
-      answer: `تتناول المحاضرة «${doc.title}» أفكارها الأساسية وتفاصيلها، كما وردت في النص الأصلي.`
+      question: `شهي الفكرة العامة اللي تعالجها محاضرة «${doc.title}»؟`,
+      answer: `المحاضرة «${doc.title}» تغطي أفكارها الأساسية وتفاصيلها، كما جاية بالنص الأصلي.`
     });
   }
   return result;
@@ -257,7 +246,7 @@ function buildSummary(doc) {
     if (bullets.length >= 6) break;
   }
   if (!bullets.length) {
-    add(`محاضرة «${doc.title}» تتناول أفكاراً أساسية تحتاج إلى قراءة النص الكامل.`);
+    add(`محاضرة «${doc.title}» فيها أفكار أساسية تحتاج قراءة النص الكامل.`);
   }
   return makeSlide('summary', {
     kicker: 'خلاصة',
@@ -266,7 +255,7 @@ function buildSummary(doc) {
     narration: bilingualNarration(
       doc,
       `خلاصة المحاضرة: ${bullets.slice(0, 4).join('؛ ')}.`,
-      englishSummary(doc)
+      ''
     )
   });
 }
@@ -278,8 +267,8 @@ function buildOutro(doc) {
     subtitle: doc.title,
     narration: bilingualNarration(
       doc,
-      `بهذا نكون قد وصلنا إلى ختام محاضرة «${doc.title}». شكراً لمتابعتكم، وإلى اللقاء.`,
-      doc.titleEn ? `Thank you for watching this lecture on ${doc.titleEn}.` : ''
+      `وصلنا لنهاية محاضرة «${doc.title}». شكراً لمتابعتكم، وإلى اللقاء.`,
+      ''
     )
   });
 }
@@ -380,8 +369,8 @@ export function buildSlides(doc, options = {}) {
     trimmed.splice(1, 0, makeSlide('section', {
       kicker: 'القسم الأول',
       title: doc.sections[0]?.heading || 'المحتوى',
-      subtitle: 'نظرة عامة على أفكار المحاضرة.',
-      narration: 'نبدأ بنظرة عامة على أفكار المحاضرة.'
+      subtitle: 'نظرة سريعة على أفكار المحاضرة.',
+      narration: 'نبدأ بنظرة سريعة على أفكار المحاضرة.'
     }));
   }
   if (!present.has('bullets')) {
@@ -389,7 +378,7 @@ export function buildSlides(doc, options = {}) {
       kicker: 'أهم النقاط',
       title: 'أهم النقاط',
       bullets: ['اقرأ النص الكامل للاطلاع على التفاصيل.'],
-      narration: 'أهم النقاط: اقرأ النص الكامل للاطلاع على التفاصيل.'
+      narration: 'أهم النقاط: اقرأ النص الكامل لو تبي التفاصيل.'
     }));
   }
   if (!present.has('definition')) {
@@ -409,7 +398,7 @@ export function buildSlides(doc, options = {}) {
       title: 'سؤال',
       question: question.question,
       answer: question.answer,
-      narration: `سؤال: ${truncate(question.question, 160)}. الإجابة: ${truncate(question.answer, 190)}`
+      narration: `سؤال: ${truncate(question.question, 160)}. الجواب من النص: ${truncate(question.answer, 190)}`
     }));
   }
 
@@ -421,15 +410,15 @@ export function getSlideNarration(slide) {
   if (slide.narration) return slide.narration;
   switch (slide.type) {
     case 'cover':
-      return `مرحباً بكم في محاضرة «${slide.title}».`;
+      return `أهلاً بكم بمحاضرة «${slide.title}».`;
     case 'section':
-      return `ننتقل إلى ${slide.title}.`;
+      return `ننتقل لـ ${slide.title}.`;
     case 'bullets':
       return `${slide.title}: ${(slide.bullets || []).join('؛ ')}`;
     case 'definition':
       return `تعريف ${slide.term}: ${slide.definition}`;
     case 'questions':
-      return `سؤال: ${slide.question}. الإجابة: ${slide.answer}`;
+      return `سؤال: ${slide.question}. الجواب من النص: ${slide.answer}`;
     case 'summary':
       return `خلاصة المحاضرة: ${(slide.bullets || []).join('؛ ')}`;
     case 'outro':

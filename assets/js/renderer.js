@@ -1192,7 +1192,7 @@ export class SlideRenderer {
     ctx.textBaseline = 'top';
     ctx.font = fontString(700, 24, FONT_STACK.body);
     ctx.fillStyle = palette.violet;
-    ctx.fillText('الإجابة', RIGHT - 42, answerTop + 26);
+    ctx.fillText('الجواب', RIGHT - 42, answerTop + 26);
     ctx.font = fontString(500, layout.answer.fontSize, FONT_STACK.body);
     ctx.fillStyle = palette.soft;
     layout.answer.lines.forEach((line, index) => {

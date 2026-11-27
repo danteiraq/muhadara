@@ -1,9 +1,9 @@
 /**
- * summarize.js — المحرك المحلي الاستخراجي (TF-IDF) وبناء نموذج المحاضرة،
- * إضافة إلى تنقية مخرجات المحرك السحابي وتحويلها إلى النموذج نفسه.
+ * summarize.js — المحرك المحلي الاستخراجي (TF-IDF) وبناء نموذج المحاضرة.
  *
- * المحرك المحلي استخراجي فقط: لا يترجم، ولا يختلق معلومات. عند طلب الترجمة
- * دون محرك سحابي يظهر تنبيه صريح بذلك بدلاً من الادعاء بوجود ترجمة.
+ * المحرك استخراجي فقط: يختصر الجمل ويختار الأهم ويبني الأسئلة من النص نفسه.
+ * لا يترجم ترجمة كاملة، ولا يولّد معلومات غير موجودة في الملف، ولا يتصل
+ * بأي خدمة خارجية. وحين لا تتوفر ترجمة أو صياغة توليدية يُقال ذلك صراحةً.
  */
 
 import { GENERAL_SUBJECT, LIMITS, MODE_MAP, SUBJECTS } from './config.js';
@@ -14,7 +14,6 @@ import {
   normalizeWhitespace,
   nowIso,
   splitSentences,
-  stripMarkdown,
   truncate,
   uid,
   uniqueBy
@@ -1144,6 +1143,48 @@ function makeQuestion(question, answer) {
   };
 }
 
+function isArabicText(value) {
+  return arabicRatio(String(value || '')) >= 0.45;
+}
+
+function glossForTerm(term, keyTerms = []) {
+  const needle = String(term || '').toLowerCase();
+  const found = keyTerms.find((item) =>
+    String(item.term || '').toLowerCase() === needle ||
+    needle.includes(String(item.term || '').toLowerCase())
+  );
+  return found?.gloss || '';
+}
+
+/**
+ * الجمل الإنجليزية تُشرح بالعربية العراقية بدل إضافتها كما هي إلى التعليق.
+ * لا ندّعي ترجمة حرفية؛ نذكر المصطلح ونعطي معناه التقريبي من القاموس المحلي.
+ */
+function localizeSentence(sentence, keyTerms = []) {
+  const text = String(sentence || '').trim();
+  if (!text || isArabicText(text)) return text;
+  const terms = keyTerms
+    .filter((item) => text.toLowerCase().includes(String(item.term || '').toLowerCase()))
+    .slice(0, 2);
+  if (!terms.length) {
+    return 'الجملة تعبّر عن فكرة واردة بالنص الإنجليزي، وتُفهم من سياقها.';
+  }
+  const labels = terms
+    .map((item) => `«${item.term}»${item.gloss ? ` يعني ${item.gloss}` : ''}`)
+    .join(' و');
+  return `الجملة تتكلم عن ${labels} ضمن سياق المادة.`;
+}
+
+function localizeDefinition(definition, keyTerms = []) {
+  const term = definition?.term || '';
+  const body = String(definition?.definition || '');
+  if (isArabicText(body)) return body;
+  const gloss = glossForTerm(term, keyTerms);
+  return gloss
+    ? `«${term}» يعني تقريباً ${gloss}.`
+    : `«${term}» مصطلح وارد بالنص الإنجليزي، ومعناه يتضح من سياقه.`;
+}
+
 export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
   const questions = [];
   const seen = new Set();
@@ -1160,7 +1201,7 @@ export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
 
   for (const definition of definitions) {
     if (questions.length >= limit) break;
-    push(`ما المقصود بـ «${definition.term}»؟`, definition.definition);
+    push(`شمعنى «${definition.term}»؟`, localizeDefinition(definition, keyTerms));
   }
 
   const candidates = selectSentences(sentences, Math.min(limit * 2, 14), keyTerms);
@@ -1175,18 +1216,19 @@ export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
       const term = terms[0];
       const blanked = sentence.replace(term, '______');
       if (blanked !== sentence) {
-        push(`أكمل الفراغ: «${truncate(blanked, 230)}»`, term);
+        push(`كمّل الفراغ: «${truncate(localizeSentence(blanked, keyTerms), 230)}»`, term);
         continue;
       }
     }
     const keyTerm = keyTerms.find((term) => sentence.includes(term.term));
+    const spoken = localizeSentence(sentence, keyTerms);
     if (keyTerm) {
       push(
-        `اشرح كيف تناولت المحاضرة «${keyTerm.term}» في السياق التالي: «${truncate(sentence, 160)}».`,
-        sentence
+        `وضّح شلون المحاضرة تناولت «${keyTerm.term}» بالسياق هذا: «${truncate(spoken, 160)}».`,
+        spoken
       );
     } else {
-      push(`وضّح الفكرة التي تعالجها العبارة التالية: «${truncate(sentence, 160)}».`, sentence);
+      push(`وضّح الفكرة اللي تعالجها العبارة التالية: «${truncate(spoken, 160)}».`, spoken);
     }
   }
 
@@ -1198,8 +1240,10 @@ export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
       );
       const answer =
         term.gloss ||
-        (containing ? truncate(containing, 300) : 'مصطلح محوري ورد في المحاضرة، ويُفهم من سياق النص.');
-      push(`عرّف المصطلح التالي: «${term.term}».`, answer);
+        (containing
+          ? truncate(localizeSentence(containing, keyTerms), 300)
+          : 'مصطلح محوري بالملف، ومعناه يتبين من السياق.');
+      push(`عرّف المصطلح هذا: «${term.term}».`, answer);
     }
   }
 
@@ -1212,7 +1256,9 @@ export function generateQuestions(sentences, definitions, keyTerms, limit = 8) {
 
 function sectionTargetCount(sectionSentences, mode) {
   if (mode === 'questions') return Math.min(8, Math.max(4, Math.ceil(sectionSentences.length * 0.35)));
-  if (mode === 'explain') return Math.min(12, Math.max(4, Math.ceil(sectionSentences.length * 0.8)));
+  if (mode === 'explain' || mode === 'professor') {
+    return Math.min(12, Math.max(4, Math.ceil(sectionSentences.length * 0.8)));
+  }
   return Math.min(6, Math.max(2, Math.ceil(sectionSentences.length * 0.4)));
 }
 
@@ -1221,8 +1267,13 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
   if (!sentences.length) return null;
   const target = sectionTargetCount(sentences, mode);
   const selected = selectSentences(sentences, target, keyTerms);
-  const selectedSentences = selected.map((item) => item.sentence);
-  const definitions = detectDefinitions(selectedSentences, LIMITS.maxDefinitionsPerSection);
+  const sourceSentences = selected.map((item) => item.sentence);
+  // كل ما يدخل الشرح والنطق يمرّ على هنا؛ الإنجليزي يُشرح بالعربي.
+  const selectedSentences = sourceSentences.map((sentence) => localizeSentence(sentence, keyTerms));
+  const definitions = detectDefinitions(sourceSentences, LIMITS.maxDefinitionsPerSection).map((item) => ({
+    ...item,
+    definition: localizeDefinition(item, keyTerms)
+  }));
   const localQuestions = generateQuestions(
     selectedSentences,
     definitions.length ? definitions : globalDefinitions,
@@ -1234,14 +1285,14 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
   const fallbackHeading =
     keyTerms.length >= 2
       ? `المحور: ${keyTerms[0].term} و${keyTerms[1].term}`
-      : 'المفاهيم الأساسية';
+      : 'الأفكار الأساسية';
   const finalHeading = baseHeading || fallbackHeading;
 
   if (mode === 'questions') {
     return {
       heading: finalHeading,
       paragraphs: [
-        `أسئلة مراجعة حول ${finalHeading}. حاول الإجابة قبل الرجوع إلى الإجابات في نهاية الناتج.`
+        `أسئلة مراجعة حول ${finalHeading}. حاول تجيب قبل ما ترجع للإجابات بآخر الناتج.`
       ],
       bullets: [],
       definitions: [],
@@ -1249,10 +1300,38 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
     };
   }
 
+  if (mode === 'professor') {
+    const steps = selectedSentences.map((sentence, index) => {
+      const lead = ['أول شيء،', 'بعدين،', 'ومن بعد،', 'ثم يوضّح إن', 'وفي النهاية يذكر إن'][
+        Math.min(index, 4)
+      ];
+      return `${lead} ${sentence}`;
+    });
+    const paragraphs = [
+      `بالمقطع هذا نمرّ على «${finalHeading}». الهدف نفهم الأفكار اللي جاية بالملف، بلا إضافة من برّه النص.`,
+      ...steps
+    ];
+    const firstQuestion = localQuestions[0];
+    if (firstQuestion) {
+      paragraphs.push(
+        `سؤال تحقق: ${firstQuestion.question} الجواب من النص: ${firstQuestion.answer}`
+      );
+    }
+    const takeaways = selectedSentences.slice(0, 3).map((sentence) => truncate(sentence, 200));
+    if (takeaways.length) paragraphs.push(`خلاصة القسم: ${takeaways.join(' ')}`);
+    return {
+      heading: finalHeading,
+      paragraphs,
+      bullets: takeaways,
+      definitions: definitions.slice(0, 3),
+      questions: localQuestions.slice(0, 2)
+    };
+  }
+
   if (mode === 'explain') {
     const paragraphs = [];
     paragraphs.push(
-      `يعرض هذا القسم «${finalHeading}» مجموعة من الأفكار المترابطة. وفيما يلي تفصيلها كما وردت في المحاضرة:`
+      `بالقسم هذا «${finalHeading}» عنده مجموعة أفكار مترابطة. بنفصّلها كما جاية بالمحاضرة:`
     );
     const groups = [];
     for (let i = 0; i < selectedSentences.length; i += 3) {
@@ -1260,14 +1339,14 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
       if (!group.length) continue;
       const lead =
         i === 0
-          ? 'يبدأ القسم بـ'
+          ? 'القسم يبدأ بـ'
           : i + 3 >= selectedSentences.length
-            ? 'ويختتم القسم بـ'
-            : 'ثم ينتقل إلى';
+            ? 'ويخلص القسم بـ'
+            : 'ثم ينتقل لـ';
       groups.push(`${lead}: ${group.join(' ')}`);
     }
     paragraphs.push(...groups);
-    const takeaways = selected.slice(0, 3).map((item) => truncate(item.sentence, 210));
+    const takeaways = selectedSentences.slice(0, 3).map((sentence) => truncate(sentence, 210));
     if (takeaways.length) {
       paragraphs.push(
         `خلاصة القسم: ${takeaways.join(' ')}`
@@ -1282,9 +1361,9 @@ function buildSection({ heading, content, mode, keyTerms, globalDefinitions }) {
     };
   }
 
-  // ملخص أو ترجمة (نص عربي)
+  // ملخص (نص عربي دائماً)
   const bullets = selectedSentences.map((sentence) => truncate(sentence, 240));
-  const intro = `أبرز ما يتناوله هذا القسم من «${finalHeading}»:`;
+  const intro = `أهم الأشياء اللي يذكرها القسم هذا من «${finalHeading}»:`;
   return {
     heading: finalHeading,
     paragraphs: [intro],
@@ -1316,15 +1395,15 @@ export function detectTitle(fileName, text) {
 
   const firstSentence = splitSentences(text)[0];
   if (firstSentence) return truncate(firstSentence, 90);
-  return 'محاضرة بدون عنوان';
+  return 'محاضرة بلا عنوان';
 }
 
 /* ------------------------------------------------------------------ */
 /* بناء المستند المحلي                                                 */
 /* ------------------------------------------------------------------ */
 
-/** أقسام ثنائية اللغة: عربية + إنجليزية موازية من النص أو القاموس الداخلي. */
-function buildBilingualSections({ cleanText, keyTerms, allSentences, subject, language }) {
+/** كل الشرح بالعربية؛ الاسم الإنجليزي يبقى كمصطلح فقط، ويُشرح بالعربي. */
+function buildBilingualSections({ cleanText, keyTerms, allSentences, subject }) {
   const raw = splitIntoSections(cleanText)
     .map((section) => ({ ...section, sentences: splitSentences(section.content) }))
     .filter((section) => section.sentences.length >= 1);
@@ -1344,37 +1423,28 @@ function buildBilingualSections({ cleanText, keyTerms, allSentences, subject, la
           return chunks.length ? chunks : [{ heading: '', content: cleanText, sentences: allSentences }];
         })();
 
-  const globalEnglish = keyTerms.map((term) => englishTerm(term.term)).filter(Boolean);
-
   return usable.map((section, index) => {
     const localTerms = extractKeyTerms(section.content, 5);
-    const bulletsAr = localTerms.map((term) => `«${term.term}» — ${term.gloss || 'مصطلح وارد في النص'}`);
-    const bulletsEn = localTerms.map((term) => englishTerm(term.term)).filter(Boolean);
-    const arabicParagraphs =
-      language === 'ar'
-        ? section.sentences.slice(0, 5).map((sentence) => truncate(sentence, 420))
-        : localTerms.length
-          ? [`تتناول هذه الفقرة مفاهيم مثل ${localTerms.slice(0, 4).map((term) => `«${term.term}»`).join(' و')} ضمن سياق ${subject.ar}.`]
-          : [`تتناول هذه الفقرة أفكاراً ضمن سياق ${subject.ar}.`];
-    const englishParagraphs =
-      language === 'en'
-        ? section.sentences.slice(0, 5).map((sentence) => truncate(sentence, 420))
-        : [
-            `${subject.en}: ${(bulletsEn.length ? bulletsEn : globalEnglish).slice(0, 6).join(', ') || 'Key ideas from the Arabic text above.'}`
-          ];
+    const bulletsAr = localTerms.map(
+      (term) => `«${term.term}» — ${term.gloss || 'مصطلح وارد بالملف، ومعناه يتبين من السياق'}`
+    );
+    const localized = section.sentences.map((sentence) => localizeSentence(sentence, keyTerms));
+    const arabicParagraphs = localized.length
+      ? localized.slice(0, 5).map((sentence) => truncate(sentence, 420))
+      : [
+          localTerms.length
+            ? `هاي الفقرة تتكلم عن ${localTerms.slice(0, 4).map((term) => `«${term.term}»`).join(' و')} ضمن سياق ${subject.ar}.`
+            : `هاي الفقرة تتكلم عن أفكار ضمن سياق ${subject.ar}.`
+        ];
     return {
       heading: section.heading || `${subject.ar} — القسم ${index + 1}`,
-      headingEn: `${subject.en} — Part ${index + 1}`,
-      paragraphs: arabicParagraphs.length ? arabicParagraphs : [truncate(section.content, 900)],
-      paragraphsEn: englishParagraphs,
+      paragraphs: arabicParagraphs,
       bullets: bulletsAr,
-      bulletsEn: bulletsEn.length ? bulletsEn : globalEnglish.slice(0, 5),
       definitions: detectDefinitions(section.sentences, 3).map((item) => ({
         term: item.term,
-        definition: item.definition,
-        termEn: englishTerm(item.term) || ''
+        definition: localizeDefinition(item, keyTerms)
       })),
-      questions: generateQuestions(section.sentences, [], keyTerms, 2)
+      questions: generateQuestions(localized, [], keyTerms, 2)
     };
   });
 }
@@ -1394,16 +1464,14 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
   const language = arabicRatio(cleanText) >= 0.45 ? 'ar' : 'en';
   const subject = detectSubject(cleanText);
   const notice =
-    mode === 'bilingual' && language === 'ar'
-      ? `المادة المكتشفة: ${subject.ar} (${subject.en}). المحرك المحلي لا يترجم؛ النص الإنجليزية المعروضة مقابل مصطلحي من قاموس داخلي. للحصول على شرح إنجليزي كامل، شغّل المحرك السحابي أو Ollama.`
-      : mode === 'bilingual'
-        ? `المادة المكتشفة: ${subject.ar} (${subject.en}). المحرك المحلي يعرض الجمل الإنجليزية الأصلية من الملف مع خلاصة عربية منظمة؛ الترجمة الكاملة تحتاج المحرك السحابي أو Ollama.`
-        : mode === 'translate' && language !== 'ar'
-      ? 'المحرك المحلي استخراجي ولا يترجم. هذه خلاصة عربية منظمة للمصطلحات والأفكار، مع إبقاء المصطلحات الإنجليزية بين قوسين. للحصول على ترجمة كاملة، شغّل المحرك السحابي.'
+    mode === 'bilingual'
+      ? `المادة المكتشفة: ${subject.ar} (${subject.en}). الشرح كله بالعربي العراقي؛ الاسم الإنجليزي يُذكر كمصطلح فقط ويُشرح بالعربي، من قاموس محلي محدود. ما في ترجمة كاملة.`
+      : mode === 'translate' && language !== 'ar'
+      ? 'المحرك استخراجي وما يترجم حرفياً. النص الإنجليزي بنشرحه بالعربي العراقي، والمصطلحات الإنجليزية تضل أسماءً مع شرح عربي. ما يُدعى إنها ترجمة كاملة.'
       : mode === 'translate'
-        ? 'النص الأصلي عربي؛ قام المحرك المحلي بتنظيمه واختصاره. للحصول على ترجمة من لغة أخرى، استخدم المحرك السحابي.'
+        ? 'النص الأصلي عربي؛ المحرك المحلي نظّمه وختصره باللهجة العراقية. ما في محرك ترجمة لغة ثانية بهذا التطبيق.'
         : mode === 'professor'
-          ? 'شرح الأستاذ يحتاج المحرك السحابي؛ هذا شرح محلي استخراجي ومنظّم للنص. شغّل المحرك السحابي للحصول على أسلوب الأستاذ مع الربط بين الأفكار وأسئلة التحقق.'
+          ? 'شرح الأستاذ هنا صياغة محلية باللهجة العراقية: مقدمة، أفكار، سؤال تحقق، وخلاصة. هي إعادة ترتيب استخراجية، مو تأليف ولا ذكاء توليدي.'
           : null;
 
   let sections = [];
@@ -1412,18 +1480,18 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
     sections = buildBilingualSections({ cleanText, keyTerms, allSentences, subject, language });
   } else if (mode === 'translate' && language !== 'ar') {
     const termBullets = keyTerms.slice(0, 10).map((term) => {
-      const gloss = term.gloss || 'مصطلح وارد في النص ويحتاج إلى ترجمة سياقية.';
+      const gloss = term.gloss || 'مصطلح وارد بالنص، ومعناه يتبين من السياق.';
       return `«${term.term}»: ${gloss}`;
     });
     sections.push({
       heading: 'المصطلحات الأساسية',
       paragraphs: [
-        'يعرض هذا القسم أهم المصطلحات الإنجليزية الواردة في المحاضرة مع مقابلها العربي التقريبي. المقابل مأخوذ من قاموس داخلي محدود، وقد يحتاج إلى ضبط بحسب السياق.'
+        'بالقسم هذا نذكر أهم المصطلحات الإنجليزية اللي وردت بالمحاضرة، ونشرحها بالعربي. المعنى التقريبي مأخوذ من قاموس محلي محدود، وممكن يحتاج ضبط حسب السياق.'
       ],
       bullets: termBullets,
       definitions: keyTerms.slice(0, 6).map((term) => ({
         term: term.term,
-        definition: term.gloss || 'مصطلح وارد في النص، ويُفهم من سياق المحاضرة.'
+        definition: term.gloss || 'مصطلح وارد بالنص، ومعناه يتبين من سياق المحاضرة.'
       })),
       questions: []
     });
@@ -1433,13 +1501,13 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
       );
       const labels = terms.slice(0, 2).map((term) => `«${term.term}»`).join(' و');
       return labels
-        ? `تتناول المحاضرة فكرة مرتبطة بـ ${labels}، وتوضحها ضمن سياقها الأكاديمي.`
-        : 'تتناول المحاضرة فكرة أكاديمية تحتاج إلى ترجمة كاملة لعرضها بدقة.';
+        ? `المحاضرة تتكلم عن فكرة مرتبطة بـ ${labels}، وتوضّحها بسياقها.`
+        : 'المحاضرة تتكلم عن فكرة واردة بالنص الإنجليزي، وتُفهم من سياقها.';
     });
     sections.push({
       heading: 'خلاصة استخراجية',
       paragraphs: [
-        'تعذّرت الترجمة الكاملة دون المحرك السحابي. فيما يلي وصف عربي عام للأفكار، دون نقل حرفي للنص الإنجليزي.'
+        'ما في محرك ترجمة كامل بالتطبيق. بالأسفل وصف عربي عام للأفكار، بلا نقل حرفي للنص الإنجليزي.'
       ],
       bullets: uniqueBy(structural, (item) => item).slice(0, 6),
       definitions: [],
@@ -1477,9 +1545,12 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
         return buildSection({
           heading: section.heading || '',
           content: section.content,
-          mode: mode === 'translate' || mode === 'professor' ? 'explain' : mode,
+          mode: mode === 'translate' ? 'explain' : mode,
           keyTerms: mergedTerms,
-          globalDefinitions: detectDefinitions(section.sentences, 4)
+          globalDefinitions: detectDefinitions(section.sentences, 4).map((item) => ({
+            ...item,
+            definition: localizeDefinition(item, mergedTerms)
+          }))
         });
       })
       .filter(Boolean);
@@ -1488,18 +1559,20 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
   if (!sections.length) {
     sections.push({
       heading: 'المحتوى',
-      headingEn: 'Content',
-      paragraphs: [cleanText.slice(0, 4000)],
-      paragraphsEn: [],
+      paragraphs: splitSentences(cleanText)
+        .slice(0, 20)
+        .map((sentence) => localizeSentence(sentence, keyTerms)),
       bullets: [],
-      bulletsEn: [],
       definitions: [],
       questions: []
     });
   }
 
   // ضمان وجود تعريفات وأسئلة كافية للشرائح في كل الأوضاع.
-  const allDefinitions = detectDefinitions(allSentences, 8);
+  const allDefinitions = detectDefinitions(allSentences, 8).map((item) => ({
+    ...item,
+    definition: localizeDefinition(item, keyTerms)
+  }));
   const allQuestions = generateQuestions(allSentences, allDefinitions, keyTerms, 10);
   if (!sections.some((section) => section.definitions?.length)) {
     sections[0].definitions = allDefinitions.slice(0, 3);
@@ -1524,7 +1597,7 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
     language,
     bilingual: mode === 'bilingual',
     subject,
-    titleEn: subject.en,
+    titleEn: mode === 'bilingual' ? subject.en : '',
     createdAt: nowIso(),
     source: {
       fileName,
@@ -1546,337 +1619,6 @@ export function generateLocalDocument({ text, mode, title, source = {}, fileName
 }
 
 /* ------------------------------------------------------------------ */
-/* تحويل مخرجات المحرك السحابي                                         */
-/* ------------------------------------------------------------------ */
-
-function asString(value, max = 5000) {
-  if (typeof value === 'string') return truncate(stripMarkdown(value), max);
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return '';
-}
-
-function normalizeStringArray(value, maxItems = 12) {
-  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\n+/) : [];
-  return list
-    .map((item) => {
-      if (typeof item === 'string') return truncate(stripMarkdown(item.replace(/^[-*•\d.)\s]+/u, '')), 1200);
-      if (item && typeof item === 'object') {
-        return asString(item.text || item.content || item.point || item.title || '');
-      }
-      return '';
-    })
-    .filter(Boolean)
-    .slice(0, maxItems);
-}
-
-function normalizeDefinitions(value) {
-  const list = Array.isArray(value) ? value : [];
-  const result = [];
-  for (const item of list) {
-    if (typeof item === 'string') {
-      const match = item.match(/^(.{2,80}?)\s*[:：-]\s*(.{8,500})$/u);
-      if (match) result.push({ term: cleanTerm(match[1]), definition: truncate(stripMarkdown(match[2]), 500) });
-    } else if (item && typeof item === 'object') {
-      const term = cleanTerm(item.term || item.name || item.word || '');
-      const definition = truncate(
-        stripMarkdown(item.definition || item.meaning || item.description || ''),
-        500
-      );
-      if (term && definition) {
-        result.push({ term, definition, termEn: asString(item.termEn || '', 120) || null });
-      }
-    }
-    if (result.length >= 8) break;
-  }
-  return uniqueBy(result, (item) => normalizeForMatch(item.term));
-}
-
-function normalizeQuestions(value) {
-  const list = Array.isArray(value) ? value : [];
-  const result = [];
-  for (const item of list) {
-    if (!item) continue;
-    if (typeof item === 'string') {
-      const match = item.match(/^(?:س|سؤال|q|question)\s*[:：]\s*(.+?)\s*(?:\n|\||\/\/)\s*(?:ج|جواب|a|answer)\s*[:：]\s*(.+)$/iu);
-      if (match) {
-        result.push({
-          question: truncate(stripMarkdown(match[1]), 500),
-          answer: truncate(stripMarkdown(match[2]), 900)
-        });
-      }
-      continue;
-    }
-    if (typeof item === 'object') {
-      const question = truncate(
-        stripMarkdown(item.question || item.q || item.prompt || ''),
-        500
-      );
-      const answer = truncate(
-        stripMarkdown(item.answer || item.a || item.response || item.solution || ''),
-        900
-      );
-      if (question) {
-        result.push({ question, answer: answer || 'الإجابة غير متوفرة في الناتج.' });
-      }
-    }
-    if (result.length >= 10) break;
-  }
-  return uniqueBy(result, (item) => normalizeForMatch(item.question));
-}
-
-function normalizeKeyTerms(value) {
-  const list = Array.isArray(value) ? value : [];
-  const result = [];
-  for (const item of list) {
-    if (typeof item === 'string') {
-      const term = cleanTerm(item);
-      if (term) result.push({ term, gloss: null });
-    } else if (item && typeof item === 'object') {
-      const term = cleanTerm(item.term || item.name || item.word || '');
-      const gloss = item.gloss || item.translation || item.meaning || item.definition || null;
-      if (term) result.push({ term, gloss: gloss ? truncate(stripMarkdown(String(gloss)), 300) : null });
-    }
-    if (result.length >= 16) break;
-  }
-  return uniqueBy(result, (item) => normalizeForMatch(item.term));
-}
-
-function parseMarkdownDocument(raw, ctx) {
-  const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
-  const sections = [];
-  let title = '';
-  let current = { heading: '', paragraphs: [], bullets: [], definitions: [], questions: [] };
-  let pendingQuestion = '';
-
-  const flush = () => {
-    if (
-      current.heading ||
-      current.paragraphs.length ||
-      current.bullets.length ||
-      current.definitions.length ||
-      current.questions.length
-    ) {
-      sections.push(current);
-    }
-    current = { heading: '', paragraphs: [], bullets: [], definitions: [], questions: [] };
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (/^#\s+/.test(line) && !title) {
-      title = cleanHeading(line.replace(/^#\s+/, ''), '');
-      continue;
-    }
-    if (/^#{2,4}\s+/.test(line)) {
-      flush();
-      current.heading = cleanHeading(line, '');
-      continue;
-    }
-    const qMatch = line.match(/^(?:س|سؤال|q|question)\s*[:：]\s*(.+)$/iu);
-    if (qMatch) {
-      pendingQuestion = truncate(stripMarkdown(qMatch[1]), 500);
-      continue;
-    }
-    const aMatch = line.match(/^(?:ج|جواب|a|answer)\s*[:：]\s*(.+)$/iu);
-    if (aMatch && pendingQuestion) {
-      current.questions.push({
-        question: pendingQuestion,
-        answer: truncate(stripMarkdown(aMatch[1]), 900)
-      });
-      pendingQuestion = '';
-      continue;
-    }
-    const defMatch = line.match(/^(?:\*\*)?(?:تعريف|definition)(?:\*\*)?\s*[:：]\s*(.+)$/iu);
-    if (defMatch) {
-      const text = stripMarkdown(defMatch[1]);
-      const split = text.match(/^(.{2,80}?)\s*[:：-]\s*(.+)$/u);
-      if (split) current.definitions.push({ term: cleanTerm(split[1]), definition: truncate(split[2], 500) });
-      continue;
-    }
-    if (/^[-*•]\s+/.test(line) || /^\d+[.)]\s+/.test(line)) {
-      current.bullets.push(truncate(stripMarkdown(line.replace(/^[-*•]\s+|^\d+[.)]\s+/u, '')), 1200));
-      continue;
-    }
-    current.paragraphs.push(truncate(stripMarkdown(line), 2000));
-  }
-  flush();
-
-  if (!sections.length) {
-    sections.push({
-      heading: 'المحتوى',
-      paragraphs: [truncate(stripMarkdown(raw), 6000)],
-      bullets: [],
-      definitions: [],
-      questions: []
-    });
-  }
-
-  return {
-    title: title || ctx.title,
-    sections,
-    keyTerms: [],
-    notice: ctx.notice || null
-  };
-}
-
-export function parseCloudDocument(raw, ctx = {}) {
-  const content = String(raw || '').trim();
-  if (!content) {
-    const error = new Error('CLOUD_EMPTY');
-    error.code = 'CLOUD_EMPTY';
-    throw error;
-  }
-  const mode = ctx.mode || 'summary';
-  const title = truncate(ctx.title || 'محاضرة', 90);
-  let parsed = null;
-
-  const jsonStart = content.indexOf('{');
-  const jsonEnd = content.lastIndexOf('}');
-  if (jsonStart !== -1 && jsonEnd > jsonStart) {
-    const candidate = content.slice(jsonStart, jsonEnd + 1);
-    try {
-      parsed = JSON.parse(candidate);
-    } catch {
-      parsed = null;
-    }
-  }
-
-  let data;
-  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    data = {
-      title: asString(parsed.title || parsed.heading || title, 120) || title,
-      titleEn: asString(parsed.titleEn || '', 160) || null,
-      subjectAr: asString(parsed.subjectAr || '', 120) || null,
-      subjectEn: asString(parsed.subjectEn || '', 120) || null,
-      sections: Array.isArray(parsed.sections) ? parsed.sections : [],
-      keyTerms: parsed.keyTerms || parsed.terms || parsed.glossary || [],
-      notice: asString(parsed.notice || '', 600) || null
-    };
-  } else {
-    data = parseMarkdownDocument(content, { title, notice: ctx.notice || null });
-  }
-
-  const sections = [];
-  for (const section of data.sections) {
-    if (!section || typeof section !== 'object') continue;
-    const heading = cleanHeading(section.heading || section.title || '', `القسم ${sections.length + 1}`);
-    const paragraphs = normalizeStringArray(
-      section.paragraphs || section.content || section.text || [],
-      8
-    );
-    const bullets = normalizeStringArray(section.bullets || section.points || section.items || [], 10);
-    const definitions = normalizeDefinitions(section.definitions || []);
-    const questions = normalizeQuestions(section.questions || section.qa || []);
-    if (!paragraphs.length && !bullets.length && !definitions.length && !questions.length) continue;
-    const headingEn = asString(section.headingEn || '', 160) || '';
-    const paragraphsEn = normalizeStringArray(section.paragraphsEn || [], 8);
-    const bulletsEn = normalizeStringArray(section.bulletsEn || [], 10);
-    for (const definition of definitions) {
-      definition.termEn = asString(definition.termEn || englishTerm(definition.term) || '', 120);
-    }
-    sections.push({
-      heading,
-      headingEn,
-      paragraphs,
-      paragraphsEn,
-      bullets,
-      bulletsEn,
-      definitions,
-      questions
-    });
-    if (sections.length >= LIMITS.maxSections) break;
-  }
-
-  if (!sections.length) {
-    const fallback = normalizeStringArray(
-      data.sections.map((section) => section?.content || section?.text || '').filter(Boolean),
-      12
-    );
-    sections.push({
-      heading: 'المحتوى',
-      headingEn: 'Content',
-      paragraphs: fallback.length ? fallback : [truncate(stripMarkdown(content), 6000)],
-      paragraphsEn: [],
-      bullets: [],
-      bulletsEn: [],
-      definitions: [],
-      questions: []
-    });
-  }
-
-  if (mode === 'questions') {
-    const allQuestions = sections.flatMap((section) => section.questions || []);
-    if (!allQuestions.length) {
-      const text = sections.flatMap((section) => section.paragraphs || []).join(' ');
-      const generated = generateQuestions(
-        splitSentences(text),
-        detectDefinitions(splitSentences(text), 6),
-        extractKeyTerms(text, 10),
-        8
-      );
-      if (generated.length) sections[0].questions = generated;
-    }
-  }
-
-  const fullText = sections
-    .flatMap((section) => [
-      section.heading,
-      ...section.paragraphs,
-      ...section.bullets,
-      ...section.definitions.flatMap((definition) => [definition.term, definition.definition]),
-      ...section.questions.flatMap((question) => [question.question, question.answer])
-    ])
-    .join('\n');
-
-  const keyTerms = normalizeKeyTerms(data.keyTerms);
-  if (!keyTerms.length) {
-    keyTerms.push(
-      ...extractKeyTerms(fullText, 10).map(({ term, gloss }) => ({ term, gloss }))
-    );
-  }
-
-  const modeInfo = MODE_MAP[mode] || MODE_MAP.summary;
-  const detected = detectSubject(fullText);
-  const subject =
-    data.subjectAr || data.subjectEn
-      ? {
-          id: detected.id,
-          ar: data.subjectAr || detected.ar,
-          en: data.subjectEn || detected.en,
-          score: detected.score,
-          confidence: detected.confidence
-        }
-      : detected;
-  return {
-    version: 1,
-    id: uid('lec'),
-    title: truncate(data.title || title, 90),
-    titleEn: data.titleEn || subject.en,
-    subtitle: `${modeInfo.short} • ${ctx.source?.pages || 0} صفحة`,
-    mode,
-    engine: ctx.engine || 'cloud',
-    language: 'ar',
-    bilingual: mode === 'bilingual',
-    subject,
-    createdAt: nowIso(),
-    source: {
-      fileName: ctx.fileName || '',
-      pages: ctx.source?.pages || 0,
-      chars: fullText.length,
-      words: fullText.split(/\s+/u).length,
-      language: 'ar'
-    },
-    notice: data.notice || ctx.notice || null,
-    sections,
-    keyTerms: keyTerms.slice(0, 16),
-    stats: {
-      sections: sections.length,
-      questions: sections.reduce((sum, section) => sum + section.questions.length, 0)
-    }
-  };
-}
-
 export function documentToPlainText(doc) {
   if (!doc) return '';
   const lines = [doc.title, doc.subtitle, ''];

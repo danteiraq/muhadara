@@ -9,7 +9,7 @@ export const APP = Object.freeze({
   version: '1.0.0',
   tagline: 'من ملف PDF إلى محاضرة تفاعلية',
   description:
-    'تطبيق عربي ثابت يحوّل ملفات PDF إلى ملخصات وأسئلة وشرح وترجمة، وشرائح تعليمية، وفيديو WebM بتعليق صوتي — دون رفع الملف إلى أي خادم.',
+    'تطبيق عربي ثابت يقرأ PDF داخل المتصفح، ويبني ملخصاً وأسئلة وشرحاً استخراجياً، ويحفظ النتائج محلياً، وينطق التعليق بصوت المتصفح — بلا سحابة ولا خادم.',
   author: 'فريق مُحاضرة',
   repo: 'https://github.com/'
 });
@@ -19,48 +19,24 @@ export const LIMITS = Object.freeze({
   minFileBytes: 32,
   maxPages: 2000,
   maxTextChars: 240000,
-  maxCloudChars: 12000,
   maxSlides: 24,
   maxSections: 8,
   maxBulletsPerSlide: 6,
   maxQuestionsPerSection: 4,
   maxDefinitionsPerSection: 4,
   maxHistoryItems: 60,
-  maxCloudTtsChars: 360,
+  maxCachedDocs: 40,
   minSlideSeconds: 3.2,
   maxSlideSeconds: 22
 });
 
-export const CLOUD = Object.freeze({
-  endpoint: 'https://text.pollinations.ai/openai',
-  model: 'openai',
-  timeoutMs: 90000,
-  retryDelayMs: 1800,
-  maxRetries: 1,
-  temperature: 0.35,
-  maxTokens: 3200,
-  maxInputChars: 12000
-});
-
-export const OLLAMA = Object.freeze({
-  defaultBase: 'http://localhost:11434',
-  defaultModel: 'llama3.2',
-  tagsPath: '/api/tags',
-  chatPath: '/api/chat',
-  timeoutMs: 180000,
-  probeTimeoutMs: 12000
-});
-
 export const TTS = Object.freeze({
-  soundOfTextEndpoint: 'https://api.soundoftext.com/sounds',
-  voice: 'ar-AE',
-  pollIntervalMs: 1100,
-  maxPolls: 30,
-  chunkChars: 175,
-  maxChunksPerSlide: 2,
-  prepareConcurrency: 2,
-  prepareTimeoutMs: 45000
+  lang: 'ar-IQ',
+  rate: 0.95
 });
+
+/** يتغيّر عند تغيير خوارزمية المحرك، فتُبطل الكاش القديم تلقائياً. */
+export const ENGINE_VERSION = 'extractive-local-v3-iraqi';
 
 export const SLIDE = Object.freeze({
   width: 1920,
@@ -74,7 +50,6 @@ export const SLIDE = Object.freeze({
   contentBottom: 948,
   footerY: 1012,
   videoBitsPerSecond: 8_000_000,
-  audioBitsPerSecond: 128_000,
   minZoom: 1,
   maxZoom: 2.5,
   zoomStep: 0.25
@@ -82,22 +57,17 @@ export const SLIDE = Object.freeze({
 
 export const DB = Object.freeze({
   name: 'muhadara-db',
-  version: 1,
-  store: 'lectures'
+  version: 2,
+  store: 'lectures',
+  cacheStore: 'cache'
 });
 
 export const STORAGE_KEYS = Object.freeze({
   theme: 'muhadara.theme',
   mode: 'muhadara.mode',
-  engine: 'muhadara.engine',
   motion: 'muhadara.motion',
   narration: 'muhadara.narration',
-  capture: 'muhadara.capture',
-  slideTheme: 'muhadara.slideTheme',
-  cloudConsent: 'muhadara.cloudConsent',
-  ttsConsent: 'muhadara.ttsConsent',
-  ollamaBase: 'muhadara.ollamaBase',
-  ollamaModel: 'muhadara.ollamaModel'
+  slideTheme: 'muhadara.slideTheme'
 });
 
 /**
@@ -161,55 +131,43 @@ export const MODES = Object.freeze([
     id: 'summary',
     label: 'ملخص',
     short: 'ملخص منظم',
-    description: 'ملخص بعناوين فرعية ونقاط واضحة، يبرز الأفكار الأساسية.',
-    icon: 'summary',
-    prompt:
-      'أعد ملخصاً أكاديمياً منظماً بعناوين فرعية ونقاط. غطِّ الأفكار الأساسية، واذكر التعريفات المهمة، وأضف خلاصة قصيرة لكل قسم. لا تختلق معلومات غير موجودة في النص.'
+    description: 'عناوين ونقاط مستخرجة من النص نفسه، مكتوبة بالعربي العراقي وبلا إضافة من برّه الملف.',
+    icon: 'summary'
   },
   {
     id: 'questions',
     label: 'أسئلة',
     short: 'أسئلة مراجعة',
-    description: 'أسئلة مراجعة متنوعة مع إجاباتها في نهاية الناتج.',
-    icon: 'questions',
-    prompt:
-      'أعد أسئلة مراجعة (٦ إلى ١٢ سؤالاً) تغطي أفكار النص، متنوعة بين الفهم والتطبيق والتحليل. ضع الأسئلة في الأقسام، والإجابات النموذجية في حقل questions مع إجابة كل سؤال. لا تضع الإجابات داخل نص السؤال.'
+    description: 'أسئلة مبنية من الجمل والمصطلحات اللي بالملف، وإجاباتها بآخر المستند.',
+    icon: 'questions'
   },
   {
     id: 'explain',
     label: 'شرح كامل',
     short: 'شرح مفصّل',
-    description: 'شرح موسّع يغطي كل فكرة في الملف خطوة بخطوة.',
-    icon: 'explain',
-    prompt:
-      'أعد شرحاً مفصلاً ومنظماً يغطي كل فكرة في النص، بأسلوب تعليمي واضح. اشرح العلاقات بين الأفكار، وأضف أمثلة فقط إذا كانت واردة في النص، واختم كل قسم بخلاصة. لا تختلق مصادر أو أرقاماً.'
+    description: 'تنظيم الجمل المهمة وربطها ببعضها كما جاية بالملف، بشرح عربي واضح.',
+    icon: 'explain'
   },
   {
     id: 'professor',
     label: 'شرح الأستاذ',
-    short: 'شرح الأستاذ الذكي',
-    description: 'شرح جامعي بأسلوب أستاذ: مقدمة، أهداف، أمثلة، ربط الأفكار، أسئلة تحقق، وخلاصة — مهيّأ للصوت والفيديو.',
-    icon: 'explain',
-    prompt:
-      'تقم بدور أستاذ جامعي محبوب يشرح المحاضرة لطلابه خطوة بخطوة. ابدأ بمقدمة قصيرة وبيّن أهداف الدرس، ثم اشرح كل فكرة بلغة فصحى بسيطة ومنطوقة، واربطها بالفكرة التي تليها. استخدم أمثلة وتشبيهات واردة في النص فقط، واختتم كل قسم بسؤال تحقق وإجابته في حقل answer، ثم خلاصة موجزة. اجعل كل فقرة من جمل قصيرة صالحة لأن تُقال بصوت عالٍ في فيديو تعليمي، ولا تختلق معلومات أو مصادر أو أرقاماً.'
+    short: 'شرح الأستاذ',
+    description: 'صياغة محلية باللهجة العراقية: مقدمة، أفكار، سؤال تحقق، وخلاصة؛ جاهزة للنطق المباشر.',
+    icon: 'explain'
   },
   {
     id: 'bilingual',
-    label: 'شرح عربي وإنجليزي',
-    short: 'شرح ثنائي اللغة',
-    description: 'شرح كل مادة دراسية بالعربية والإنجليزية جنباً إلى جنب، مع التعرّف التلقائي على المادة.',
-    icon: 'explain',
-    prompt:
-      'أولاً حدّد المادة الدراسية من النص (رياضيات، فيزياء، كيمياء، أحياء، تاريخ، أدب، اقتصاد، حاسوب، قانون، إلخ). ثم اشرح كل فكرة مرتين: فقرة بالعربية الفصحى الواضحة، ثم الفقرة نفسها بالإنجليزية بسيطة ودقيقة. ضع النسخة الإنجليزية في الحقل paragraphsEn الذي يقابل كل فقرة عربية، والنسخة الإنجليزية للنقاط في bulletsEn، وعنوان القسم الإنجليزي في headingEn، وعنوان المحاضرة الإنجليزي في titleEn، واسم المادة في subjectEn وsubjectAr. لا تختلق معلومات، ولا تضف أمثلة غير موجودة في النص. اجعل الإنجليزية مناسبة لطلاب المدرسة والجامعة.'
+    label: 'شرح عربي + مصطلحات',
+    short: 'عربي بالمصطلحات',
+    description: 'الشرح كله عربي؛ المصطلحات الإنجليزية تُذكر كأسماء وتُشرح بالعربي، بلا ترجمة كاملة.',
+    icon: 'explain'
   },
   {
     id: 'translate',
-    label: 'ترجمة',
-    short: 'ترجمة عربية',
-    description: 'ترجمة كاملة إلى العربية الفصحى مع إبقاء المصطلحات الإنجليزية بين قوسين.',
-    icon: 'translate',
-    prompt:
-      'ترجم النص كاملاً إلى العربية الفصحى ترجمة أمينة، مع الحفاظ على البنية والعناوين. أبقِ المصطلحات العلمية الإنجليزية بين قوسين بعد مقابلها العربي عند الحاجة، مثل: «الاستدلال (Inference)». لا تحذف أفكاراً، ولا تضف شرحاً من عندك.'
+    label: 'نص إنجليزي',
+    short: 'شرح عربي للنص',
+    description: 'النص الإنجليزي يُشرح بالعربي العراقي؛ المحرك استخراجي وما يدّعي ترجمة حرفية.',
+    icon: 'translate'
   }
 ]);
 
@@ -221,54 +179,26 @@ export const NARRATION_PROVIDERS = Object.freeze([
   {
     id: 'auto',
     label: 'تلقائي (موصى به)',
-    description: 'يختار أفضل تعليق صوتي متاح تلقائياً، مع التقاط صوت التبويب أو الميكروفون عند التسجيل.'
+    description: 'ينطق الشرح العربي مباشرة بصوت المتصفح عند التشغيل، دون إنترنت ودون التقاط صوت.'
   },
   {
     id: 'browser',
     label: 'صوت المتصفح',
-    description: 'تعليق فوري عبر speechSynthesis، يعمل دون إنترنت إذا وُجد صوت عربي مثبت.'
-  },
-  {
-    id: 'cloud',
-    label: 'خدمة سحابية',
-    description: 'تعليق عربي عبر خدمة تحويل النص إلى كلام. يُرسل نص التعليق فقط، ويتطلب إنترنت.'
+    description: 'نطق فوري بالعربية عبر speechSynthesis؛ الصوت لا يُدمج داخل ملف WebM.'
   },
   {
     id: 'none',
-    label: 'بدون تعليق',
-    description: 'تسجيل صامت أو الاعتماد على صوتك عبر الميكروفون.'
-  }
-]);
-
-export const CAPTURE_SOURCES = Object.freeze([
-  {
-    id: 'auto',
-    label: 'تلقائي',
-    description: 'صوت التبويب إن توفر، ثم الميكروفون، ثم فيديو صامت.'
-  },
-  {
-    id: 'tab',
-    label: 'صوت التبويب',
-    description: 'مشاركة صوت هذا التبويب عبر getDisplayMedia. Chrome وEdge على الحاسوب فقط.'
-  },
-  {
-    id: 'mic',
-    label: 'الميكروفون',
-    description: 'التقاط الصوت من ميكروفون الجهاز عبر getUserMedia.'
-  },
-  {
-    id: 'none',
-    label: 'بدون صوت',
-    description: 'تسجيل صورة فقط بصيغة WebM.'
+    label: 'بدون نطق',
+    description: 'عرض الشرائح صامتاً؛ تقدر تنزّل نص الشرح العربي.'
   }
 ]);
 
 export const STAGES = Object.freeze([
   { id: 'read', label: 'قراءة الملف', detail: 'التحقق من الترويسة وتحميل البيانات' },
   { id: 'extract', label: 'استخراج النص', detail: 'قراءة الصفحات وتنظيف المحتوى' },
-  { id: 'summarize', label: 'المعالجة', detail: 'توليد الملخص أو الأسئلة أو الشرح أو الترجمة' },
+  { id: 'summarize', label: 'المعالجة', detail: 'تنظيم النص محلياً أو استرجاع النتيجة المخزّنة' },
   { id: 'slides', label: 'توليد الشرائح', detail: 'بناء الشرائح السبعة وضبط التوقيت' },
-  { id: 'record', label: 'التسجيل', detail: 'تسجيل الفيديو والتعليق الصوتي (اختياري)' }
+  { id: 'record', label: 'التسجيل', detail: 'تسجيل فيديو WebM صامت (اختياري)' }
 ]);
 
 export const SLIDE_TYPES = Object.freeze([
@@ -291,24 +221,10 @@ export const SLIDE_TYPE_LABELS = Object.freeze({
   outro: 'خاتمة'
 });
 
-export const AUDIO_MIME_CANDIDATES = Object.freeze([
-  'audio/webm;codecs=opus',
-  'audio/webm',
-  'audio/mpeg'
-]);
-
 export const VIDEO_MIME_CANDIDATES = Object.freeze([
-  'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
   'video/webm;codecs=vp9',
   'video/webm;codecs=vp8',
   'video/webm'
-]);
-
-export const CLOUD_ORIGINS = Object.freeze([
-  'https://text.pollinations.ai',
-  'https://api.soundoftext.com',
-  'https://files.soundoftext.com'
 ]);
 
 export const FONT_STACK = Object.freeze({
@@ -330,51 +246,24 @@ export const ERROR_MESSAGES = Object.freeze({
   RANGE_INVALID: 'نطاق الصفحات غير صالح. تأكد من أن البداية والنهاية ضمن عدد صفحات الملف وأن البداية لا تتجاوز النهاية.',
   RANGE_EMPTY: 'لم يتم اختيار أي صفحة. حدّد صفحة بداية وصفحة نهاية.',
   TEXT_TOO_SHORT: 'النص المستخرج قصير جداً لبناء محاضرة. جرّب صفحات أخرى أو ملفاً يحتوي نصاً أكثر.',
-  CLOUD_OFFLINE: 'لا يوجد اتصال بالإنترنت. سيُستخدم المحرك المحلي بدلاً من المحرك السحابي.',
-  CLOUD_TIMEOUT: 'استغرق المحرك السحابي وقتاً أطول من المسموح. تم الرجوع إلى المحرك المحلي.',
-  CLOUD_RATE: 'المحرك السحابي مشغول الآن (حد استخدام مؤقت). تم الرجوع إلى المحرك المحلي.',
-  CLOUD_AUTH: 'رفض المحرك السحابي الطلب. تم الرجوع إلى المحرك المحلي.',
-  CLOUD_EMPTY: 'أعاد المحرك السحابي نتيجة فارغة. تم الرجوع إلى المحرك المحلي.',
-  CLOUD_FAILED: 'تعذّر الاتصال بالمحرك السحابي. تم الرجوع إلى المحرك المحلي.',
-  CLOUD_CONSENT: 'يلزم تأكيد إرسال النص إلى المحرك السحابي قبل المتابعة.',
-  TTS_UNSUPPORTED: 'تعليق المتصفح الصوتي غير متاح في هذا المتصفح. جرّب خدمة التعليق السحابية أو الميكروفون.',
-  TTS_NO_VOICE: 'لا يوجد صوت عربي مثبت في المتصفح. قد يكون النطق غير دقيق؛ يمكنك اختيار الخدمة السحابية أو الميكروفون.',
-  TTS_FAILED: 'تعذّر تجهيز التعليق الصوتي. يمكنك المتابعة بصوت المتصفح أو الميكروفون أو بدون صوت.',
-  TTS_CONSENT: 'يلزم تأكيد إرسال نص التعليق إلى الخدمة السحابية.',
-  TTS_TIMEOUT: 'استغرقت خدمة التعليق الصوتي وقتاً طويلاً. جرّب صوت المتصفح أو الميكروفون.',
+  TTS_UNSUPPORTED: 'نطق المتصفح غير متاح بهذا المتصفح. تقدر تنزّل نص الشرح بدل منه.',
+  TTS_NO_VOICE: 'ما في صوت عربي مثبّت بالمتصفح؛ النطق ممكن يكون تقريبي.',
+  TTS_FAILED: 'تعذّر تجهيز نطق الشرح. تقدر تنزّل نص الشرح.',
   REC_UNSUPPORTED: 'متصفحك لا يدعم تسجيل WebM عبر MediaRecorder. استخدم Chrome أو Edge أو Firefox حديثاً، أو حدّث المتصفح.',
-  REC_PERMISSION: 'لم تُمنح صلاحية مشاركة الصوت. يمكنك السماح بها ثم إعادة المحاولة، أو اختيار الميكروفون.',
-  REC_NO_AUDIO: 'لم يُلتقط أي مسار صوتي. تأكد من اختيار «مشاركة صوت التبويب» أو السماح بالميكروفون.',
-  REC_FAILED: 'تعذّر إكمال التسجيل. أوقف التطبيقات الأخرى التي تستخدم الكاميرا أو الميكروفون ثم أعد المحاولة.',
+  REC_FAILED: 'تعذّر إكمال تسجيل الفيديو. أعد المحاولة، وتأكد من بقاء التبويب مرئياً.',
   REC_CANCELLED: 'أُلغي التسجيل. لم يتم حفظ أي فيديو.',
-  REC_SILENT: 'التسجيل مستمر لكن مستوى الصوت منخفض جداً. تأكد من تشغيل التعليق ورفع صوت النظام.',
   CLIPBOARD_FAILED: 'تعذّر النسخ إلى الحافظة. يمكنك تحديد النص ونسخه يدوياً.',
   DB_UNAVAILABLE: 'التخزين المحلي غير متاح في هذا المتصفح. لن يُحفظ سجل المحاضرات، لكن بقية الميزات تعمل.',
   DB_QUOTA: 'مساحة التخزين المحلي ممتلئة. احذف بعض المحاضرات من السجل ثم أعد المحاولة.',
   DB_FAILED: 'تعذّر الوصول إلى سجل المحاضرات المحلي.',
-  NETWORK: 'تعذّر إكمال الطلب بسبب مشكلة في الشبكة. تحقق من الاتصال ثم أعد المحاولة.',
-  OLLAMA_UNREACHABLE:
-    'تعذّر الاتصال بـ Ollama. شغّل الخدمة (ollama serve)، واستخدم رابطاً عاماً بـ HTTPS إذا كان الموقع على GitHub Pages، وتأكد من السماح لهذا الموقع عبر OLLAMA_ORIGINS.',
-  OLLAMA_MIXED_CONTENT:
-    'لا يمكن لصفحة HTTPS الاتصال بـ http://localhost. استخدم رابط Ollama عاماً بـ HTTPS (مثل Cloudflare Tunnel)، أو افتح الموقع محلياً على http://localhost.',
-  OLLAMA_BAD_URL: 'عنوان Ollama غير صالح. استخدم رابطاً مثل http://localhost:11434',
-  OLLAMA_NO_MODELS: 'لا توجد نماذج محمّلة في Ollama. نزّل نموذجاً أولاً مثل: ollama pull llama3.2',
-  OLLAMA_FAILED: 'تعذّر توليد الشرح عبر Ollama. تحقق من اسم النموذج ثم أعد المحاولة.',
+  NETWORK: 'تعذّر إكمال الطلب بسبب مشكلة في الشبكة. التطبيق لا يحتاج إنترنت للمعالجة.',
   CANCELLED: 'أُلغيت العملية.',
   GENERIC: 'حدث خطأ غير متوقع. أعد المحاولة، وإن استمر الخطأ فحدّث الصفحة.'
 });
 
 export const ENGINE_LABELS = Object.freeze({
-  local: 'المحرك المحلي',
-  cloud: 'المحرك السحابي',
-  ollama: 'محرك Ollama'
+  local: 'المحرك المحلي الاستخراجي',
+  cache: 'محلي (من التخزين)'
 });
 
-export const MODE_NARRATION = Object.freeze({
-  summary: 'ملخص',
-  questions: 'أسئلة مراجعة',
-  explain: 'شرح',
-  professor: 'شرح الأستاذ',
-  bilingual: 'شرح عربي وإنجليزي',
-  translate: 'ترجمة عربية'
-});
+

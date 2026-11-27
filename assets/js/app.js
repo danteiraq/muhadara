@@ -6,14 +6,12 @@
 
 import {
   APP,
-  CAPTURE_SOURCES,
   ENGINE_LABELS,
   ERROR_MESSAGES,
   LIMITS,
   MODE_MAP,
   MODES,
   NARRATION_PROVIDERS,
-  OLLAMA,
   SLIDE_TYPE_LABELS,
   STAGES
 } from './config.js';
@@ -26,11 +24,13 @@ import {
 } from './pdf-extract.js';
 import { detectTitle, generateLocalDocument } from './summarize.js';
 import {
-  generateCloudDocument,
-  generateOllamaDocument,
-  probeCloud,
-  probeOllama
-} from './ai.js';
+  documentCacheKey,
+  extractionCacheKey,
+  loadCachedDocument,
+  loadCachedExtraction,
+  saveCachedDocument,
+  saveCachedExtraction
+} from './cache.js';
 import { buildSlides, getSlideNarration } from './slides.js';
 import { SlideRenderer } from './renderer.js';
 import { TTSManager } from './tts.js';
@@ -48,9 +48,11 @@ import {
   $$,
   abortError,
   clear,
+  clearCache,
   clearLectures,
   clamp,
   copyText,
+  countCache,
   deleteLecture,
   downloadBlob,
   downloadText,
@@ -62,14 +64,12 @@ import {
   friendlyError,
   getBuildInfo,
   getMeta,
-  loadSetting,
   isAbortError,
   listLectures,
   openDB,
   prefersReducedMotion,
   sanitizeFileName,
   saveLecture,
-  saveSetting,
   settings
 } from './utils.js';
 
@@ -141,15 +141,7 @@ const ELEMENT_IDS = [
   'open-history-2',
   'open-help',
   'update-app',
-  'probe-cloud',
   'professor-btn',
-  'ollama-settings',
-  'ollama-url',
-  'ollama-model',
-  'ollama-models',
-  'ollama-hint',
-  'probe-ollama',
-  'ai-consent-text',
   'dropzone',
   'file-input',
   'browse-btn',
@@ -166,20 +158,17 @@ const ELEMENT_IDS = [
   'scanned-continue',
   'scanned-change',
   'mode-tabs',
-  'engine-group',
   'engine-hint',
   'narration-select',
   'narration-hint',
-  'capture-select',
-  'capture-hint',
-  'cloud-consent-wrap',
-  'cloud-consent',
   'start-btn',
   'reset-btn',
   'status-engine',
   'tts-status',
   'record-status-mini',
   'db-status',
+  'cache-status',
+  'clear-cache',
   'build-badge',
   'progress-panel',
   'progress-subtitle',
@@ -221,7 +210,6 @@ const ELEMENT_IDS = [
   'record-bar',
   'record-progress-fill',
   'record-time',
-  'record-level',
   'record-status',
   'record-support',
   'record-audio-note',
@@ -269,11 +257,6 @@ const state = {
   theme: settings.theme === 'light' ? 'light' : 'dark',
   reducedMotion: prefersReducedMotion(),
   mode: MODE_MAP[settings.mode] ? settings.mode : 'summary',
-  engine: ['cloud', 'ollama', 'local'].includes(settings.engine)
-    ? settings.engine
-    : location.protocol === 'https:'
-      ? 'cloud'
-      : 'local',
   file: null,
   fileInfo: null,
   extraction: null,
@@ -503,57 +486,16 @@ function renderSelects() {
   dom.narrationSelect.value = NARRATION_PROVIDERS.some((item) => item.id === settings.narration)
     ? settings.narration
     : 'auto';
-
-  clear(dom.captureSelect);
-  for (const source of CAPTURE_SOURCES) {
-    dom.captureSelect.append(el('option', { value: source.id, text: source.label }));
-  }
-  dom.captureSelect.value = CAPTURE_SOURCES.some((item) => item.id === settings.capture)
-    ? settings.capture
-    : 'auto';
-}
-
-function setEngine(engine) {
-  if (state.busy || state.recording) return;
-  state.engine = ['cloud', 'ollama'].includes(engine) ? engine : 'local';
-  settings.engine = state.engine;
-  $$('.seg-btn', dom.engineGroup).forEach((button) => {
-    button.setAttribute('aria-pressed', String(button.dataset.engine === state.engine));
-  });
-  dom.cloudConsent.checked = Boolean(settings.cloudConsent);
-  dom.ollamaUrl.value = settings.ollamaBase || OLLAMA.defaultBase;
-  dom.ollamaModel.value = settings.ollamaModel || OLLAMA.defaultModel;
-  syncOptions();
 }
 
 function syncOptions() {
-  setText(
-    dom.statusEngine,
-    state.engine === 'cloud'
-      ? 'سحابي (اختياري)'
-      : state.engine === 'ollama'
-        ? 'Ollama (خارجي)'
-        : 'محلي'
-  );
-  dom.statusEngine.classList.toggle('is-ok', state.engine !== 'cloud');
-  dom.statusEngine.classList.toggle('is-warn', state.engine === 'cloud');
+  setText(dom.statusEngine, 'محلي بالكامل');
+  dom.statusEngine.classList.remove('is-warn', 'is-bad');
+  dom.statusEngine.classList.add('is-ok');
 
   setText(
     dom.engineHint,
-    state.engine === 'cloud'
-      ? 'Pollinations: نتائج أغنى، ويُرسل النص المستخرج فقط بعد موافقتك.'
-      : state.engine === 'ollama'
-        ? 'Ollama: نموذج لغوي تختاره أنت، ويُرسل النص المستخرج إلى الرابط الذي تحدده.'
-        : 'TF-IDF محلي: سريع، بلا إنترنت، واستخراجي وليس ترجمة.'
-  );
-  const needsConsent = state.engine === 'cloud' || state.engine === 'ollama';
-  dom.cloudConsentWrap.hidden = !needsConsent;
-  dom.ollamaSettings.hidden = state.engine !== 'ollama';
-  setText(
-    dom.aiConsentText,
-    state.engine === 'ollama'
-      ? 'أوافق على إرسال النص المستخرج فقط إلى رابط Ollama الذي حدّدته؛ قد يكون خارج جهازك. لا يُرسل ملف PDF.'
-      : 'أوافق على إرسال النص المستخرج فقط إلى text.pollinations.ai. لا يُرسل ملف PDF ولا اسمه.'
+    'استخراجي محلي (TF-IDF): يقرأ النص وينظّمه بالعربي العراقي داخل المتصفح. حتى النص الإنجليزي يشرحه بالعربي، بلا سحابة وبلا نماذج مُنزَّلة. النتائج تُخزَّن محلياً حتى ما تُعاد المعالجة.'
   );
 
   const narration = NARRATION_PROVIDERS.find((item) => item.id === dom.narrationSelect.value) ||
@@ -561,33 +503,23 @@ function syncOptions() {
   let narrationHint = narration.description;
   if (narration.id === 'auto' && state.ttsInfo) {
     narrationHint += state.ttsInfo.browser.available
-      ? ' سيُستخدم صوت المتصفح إن وُجد.'
-      : ' سيُستخدم التعليق السحابي إن توفر.';
+      ? ' بنستخدم صوت عربي بمحرك المتصفح إن وُجد، وإلا يبقى العرض صامتاً.'
+      : ' speechSynthesis غير متاح؛ العرض يبقى صامتاً وتقدر تنزّل نص الشرح.';
   }
   setText(dom.narrationHint, narrationHint);
 
-  const capture = CAPTURE_SOURCES.find((item) => item.id === dom.captureSelect.value) || CAPTURE_SOURCES[0];
-  let captureHint = capture.description;
-  if (state.ttsInfo && capture.id === 'tab' && !state.ttsInfo.tab.available) {
-    captureHint += ' غير متاح في هذا المتصفح؛ سيُستخدم الميكروفون أو التسجيل الصامت.';
-  }
-  setText(dom.captureHint, captureHint);
   updateVideoPanel();
 }
 
 function applyTtsInfo(info) {
   state.ttsInfo = info;
   if (info.browser.available) {
-    setText(dom.ttsStatus, info.browser.arabic ? 'صوت المتصفح جاهز' : 'صوت المتصفح (نطق تقريبي)');
+    setText(dom.ttsStatus, info.browser.arabic ? 'صوت عربي جاهز' : 'صوت المتصفح (نطق تقريبي)');
     dom.ttsStatus.classList.toggle('is-warn', !info.browser.arabic);
     dom.ttsStatus.classList.toggle('is-ok', Boolean(info.browser.arabic));
     dom.ttsStatus.classList.remove('is-bad');
-  } else if (info.cloud.available) {
-    setText(dom.ttsStatus, 'سحابي متاح');
-    dom.ttsStatus.classList.remove('is-warn', 'is-bad');
-    dom.ttsStatus.classList.add('is-ok');
   } else {
-    setText(dom.ttsStatus, 'بدون تعليق');
+    setText(dom.ttsStatus, 'نطق غير متاح');
     dom.ttsStatus.classList.remove('is-ok', 'is-warn');
     dom.ttsStatus.classList.add('is-bad');
   }
@@ -841,40 +773,26 @@ async function runProfessorPipeline() {
     return;
   }
 
-  if (!['cloud', 'ollama'].includes(state.engine)) setEngine('cloud');
   if (dom.narrationSelect.value === 'none') {
     dom.narrationSelect.value = 'auto';
     settings.narration = 'auto';
   }
-  if (dom.captureSelect.value === 'none') {
-    dom.captureSelect.value = 'auto';
-    settings.capture = 'auto';
-  }
   syncOptions();
-
-  if (!dom.cloudConsent.checked) {
-    showAlert(ERROR_MESSAGES.CLOUD_CONSENT, 'warn');
-    dom.cloudConsent.focus();
-    return;
-  }
-
   setMode('professor');
 
-  const previousId = state.doc?.id || '';
   state.autoVideo = true;
   await runPipeline();
   state.autoVideo = false;
 
-  if (!state.doc || state.doc.id === previousId) return;
-  if (state.doc.engine === 'local') {
-    showAlert('تعذّر توليد شرح الأستاذ بالذكاء الاصطناعي؛ سيُعرض الشرح المحلي المنظّم.', 'warn', {
-      timeout: 7000
-    });
-  }
+  if (!state.doc) return;
   activateTab('video');
   try {
     await ensurePlan();
-    toast('شرح الأستاذ جاهز. اضغط «بدء التسجيل» واختر «صوت التبويب» ليظهر الصوت في الفيديو.', 'ok', 9000);
+    toast(
+      'الشرح المحلي جاهز. اضغط «تشغيل المعاينة» لسماع النطق المباشر، أو سجّل فيديو WebM صامتاً.',
+      'ok',
+      9000
+    );
   } catch (error) {
     if (!isAbortError(error)) showAlert(friendlyError(error), 'error');
   }
@@ -884,11 +802,6 @@ async function runPipeline() {
   if (state.busy || state.recording) return;
   if (!state.file || !state.fileInfo) {
     showAlert('اختر ملف PDF صالحاً قبل بدء المعالجة.', 'warn');
-    return;
-  }
-  if (['cloud', 'ollama'].includes(state.engine) && !dom.cloudConsent.checked) {
-    showAlert(ERROR_MESSAGES.CLOUD_CONSENT, 'warn');
-    dom.cloudConsent.focus();
     return;
   }
 
@@ -912,30 +825,47 @@ async function runPipeline() {
     if (controller.signal.aborted) throw abortError();
     markStage('read', 'done');
 
-    markStage('extract', 'active');
-    setProgress(0.14, 'جارٍ استخراج النص من الصفحات…');
-    const result = await state.extractor.extract(state.file, {
-      from: range.from,
-      to: range.to,
-      signal: controller.signal,
-      onProgress: ({ page, total, ratio }) => {
-        setProgress(0.14 + clamp(ratio, 0, 1) * 0.34, `جارٍ قراءة الصفحة ${arNum(page)} من ${arNum(total)}…`);
-        setStageDetail('extract', `${arNum(page)} / ${arNum(total)}`);
-      }
-    });
-    const cleaned = cleanExtractedText(result.pages);
-    const scan = detectScannedPages(cleaned.pages);
-    markStage('extract', 'done', `${arNum(cleaned.stats.pages)} صفحة`);
+    const extractionKey = await extractionCacheKey(state.file, range);
+    const cached = await loadCachedExtraction(extractionKey);
+    let cleaned;
+    let scan;
 
-    if (scan.scanned && !state.allowScanned) {
-      state.pending = { cleaned, range };
+    if (cached) {
+      cleaned = cached.cleaned;
+      scan = cached.scan || detectScannedPages(cleaned.pages);
+      markStage('extract', 'done', 'من الكاش المحلي');
+      setProgress(0.48, 'تمت إعادة استخدام النص المستخرج من الكاش المحلي.');
+    } else {
+      markStage('extract', 'active');
+      setProgress(0.14, 'جارٍ استخراج النص من الصفحات…');
+      const result = await state.extractor.extract(state.file, {
+        from: range.from,
+        to: range.to,
+        signal: controller.signal,
+        onProgress: ({ page, total, ratio }) => {
+          setProgress(0.14 + clamp(ratio, 0, 1) * 0.34, `جارٍ قراءة الصفحة ${arNum(page)} من ${arNum(total)}…`);
+          setStageDetail('extract', `${arNum(page)} / ${arNum(total)}`);
+        }
+      });
+      cleaned = cleanExtractedText(result.pages);
+      scan = detectScannedPages(cleaned.pages);
+      markStage('extract', 'done', `${arNum(cleaned.stats.pages)} صفحة`);
+      await saveCachedExtraction(extractionKey, {
+        cleaned,
+        scan,
+        acceptedScanned: state.allowScanned
+      }).catch(() => {});
+    }
+
+    if (scan.scanned && !state.allowScanned && !cached?.acceptedScanned) {
+      state.pending = { cleaned, range, extractionKey };
       hideProgress(true);
       endBusy();
       showScannedWarning(scan);
       return;
     }
 
-    await continueWithText(cleaned, range, controller.signal);
+    await continueWithText(cleaned, range, controller.signal, { extractionKey });
   } catch (error) {
     handlePipelineError(error);
   } finally {
@@ -945,10 +875,18 @@ async function runPipeline() {
 
 async function resumePending() {
   if (!state.pending || state.busy) return;
-  const { cleaned, range } = state.pending;
+  const { cleaned, range, extractionKey } = state.pending;
   state.pending = null;
   state.allowScanned = true;
   dom.scannedWarning.hidden = true;
+
+  if (extractionKey) {
+    await saveCachedExtraction(extractionKey, {
+      cleaned,
+      scan: detectScannedPages(cleaned.pages),
+      acceptedScanned: true
+    }).catch(() => {});
+  }
 
   const controller = new AbortController();
   state.abortController = controller;
@@ -956,7 +894,7 @@ async function resumePending() {
   markStage('read', 'done');
   markStage('extract', 'done', 'تم تجاوز الصفحات الفارغة');
   try {
-    await continueWithText(cleaned, range, controller.signal);
+    await continueWithText(cleaned, range, controller.signal, { extractionKey });
   } catch (error) {
     handlePipelineError(error);
   } finally {
@@ -964,7 +902,7 @@ async function resumePending() {
   }
 }
 
-async function continueWithText(cleaned, range, signal) {
+async function continueWithText(cleaned, range, signal, { extractionKey = '' } = {}) {
   let text = cleaned.text || '';
   if (text.length > LIMITS.maxTextChars) {
     text = text.slice(0, LIMITS.maxTextChars);
@@ -974,64 +912,33 @@ async function continueWithText(cleaned, range, signal) {
     throw cleaned.stats.pages === 0 || !text ? 'PDF_NO_TEXT' : 'TEXT_TOO_SHORT';
   }
 
-  markStage('summarize', 'active', ENGINE_LABELS[state.engine] || ENGINE_LABELS.local);
-  setProgress(0.52, 'جارٍ توليد المحتوى…');
-
-
-  const title = detectTitle(state.file?.name || '', text);
-  const source = { pages: range.count, chars: text.length, fileName: state.file?.name || '' };
-  const onAiStatus = (message) => {
-    setProgress(0.58, message);
-    setStageDetail('summarize', message);
-  };
+  const docKey = await documentCacheKey(text, state.mode);
+  const cachedResult = await loadCachedDocument(docKey);
+  let fromCache = Boolean(cachedResult);
   let doc;
+  let slides;
 
-  if (state.engine === 'cloud' || state.engine === 'ollama') {
-    try {
-      const options = {
-        text,
-        mode: state.mode,
-        title,
-        source,
-        fileName: state.file?.name || '',
-        signal,
-        onStatus: onAiStatus
-      };
-      const result =
-        state.engine === 'cloud'
-          ? await generateCloudDocument(options)
-          : await generateOllamaDocument({
-              ...options,
-              baseUrl: dom.ollamaUrl.value.trim() || settings.ollamaBase || OLLAMA.defaultBase,
-              model: dom.ollamaModel.value.trim() || settings.ollamaModel || OLLAMA.defaultModel
-            });
-      doc = result.doc;
-    } catch (error) {
-      if (isAbortError(error) || signal.aborted) throw abortError();
-      const message = friendlyError(error);
-      const fallbackMessage = message.includes('تم الرجوع')
-        ? message
-        : `${message} تم الرجوع إلى المحرك المحلي.`;
-      doc = generateLocalDocument({
-        text,
-        mode: state.mode,
-        title,
-        source,
-        fileName: state.file?.name || ''
-      });
-      doc.notice = [fallbackMessage, doc.notice].filter(Boolean).join(' ');
-      doc.fallbackFrom = state.engine;
-      showAlert(fallbackMessage, 'warn', { timeout: 7000 });
-    }
+  markStage('summarize', 'active', fromCache ? 'من الكاش المحلي' : ENGINE_LABELS.local);
+  setProgress(0.52, fromCache ? 'جارٍ استرجاع النتيجة المخزّنة…' : 'جارٍ تنظيم النص محلياً…');
+
+  if (cachedResult) {
+    const clone = (value) => JSON.parse(JSON.stringify(value));
+    doc = clone(cachedResult.doc);
+    slides = cachedResult.slides ? clone(cachedResult.slides) : null;
+    doc.engine = 'cache';
   } else {
+    const title = detectTitle(state.file?.name || '', text);
     doc = generateLocalDocument({
       text,
       mode: state.mode,
       title,
-      source,
+      source: { pages: range.count, chars: text.length, fileName: state.file?.name || '' },
       fileName: state.file?.name || ''
     });
+    slides = null;
   }
+
+  if (signal.aborted) throw abortError();
 
   if (cleaned.notice) doc.notice = [cleaned.notice, doc.notice].filter(Boolean).join(' ');
   doc.source = {
@@ -1040,36 +947,47 @@ async function continueWithText(cleaned, range, signal) {
     chars: text.length,
     fileName: state.file?.name || doc.source?.fileName || ''
   };
+  doc.dedupeKey = docKey;
+  doc.extractionKey = extractionKey;
 
-  if (signal.aborted) throw abortError();
-  markStage('summarize', 'done', ENGINE_LABELS[doc.engine] || ENGINE_LABELS.local);
-  setProgress(0.82, 'جارٍ بناء الشرائح…');
+  markStage('summarize', 'done', fromCache ? 'محلي (من الكاش)' : ENGINE_LABELS.local);
+  setProgress(0.82, fromCache ? 'جارٍ تحميل الشرائح المخزّنة…' : 'جارٍ بناء الشرائح…');
 
   markStage('slides', 'active');
-  const slides = buildSlides(doc);
+  if (!slides) slides = buildSlides(doc);
   if (!slides.length) throw 'GENERIC';
+  if (!fromCache) {
+    await saveCachedDocument(docKey, doc, slides).catch(() => {});
+  }
   state.doc = doc;
   state.slides = slides;
   state.ttsPlan = null;
   state.ttsPlanKey = '';
   state.previewPlayback = null;
   state.renderer.setSlides(slides, { meta: { title: doc.title, mode: doc.mode } });
-  markStage('slides', 'done', `${arNum(slides.length)} شريحة`);
+  markStage('slides', 'done', fromCache ? `${arNum(slides.length)} شريحة من الكاش` : `${arNum(slides.length)} شريحة`);
   markStage('record', 'done', 'اختياري');
 
   renderResult();
-  setProgress(1, 'اكتملت المعالجة.');
+  setProgress(1, fromCache ? 'اكتمل الاسترجاع من الكاش المحلي.' : 'اكتملت المعالجة.');
 
   try {
     await saveLecture(doc);
     await refreshHistory();
+    await refreshCacheStatus();
   } catch (error) {
     setText(dom.dbStatus, friendlyError(error));
     dom.dbStatus.classList.add('is-warn');
   }
 
   hideProgress();
-  toast('اكتملت المعالجة. يمكنك مراجعة النتيجة أو إنشاء الفيديو.', 'ok', 6000);
+  toast(
+    fromCache
+      ? 'استرجعت النتيجة والشرائح من الكاش المحلي دون إعادة المعالجة.'
+      : 'اكتملت المعالجة محلياً. يمكنك مراجعة النتيجة أو إنشاء الفيديو.',
+    'ok',
+    6000
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -1152,7 +1070,7 @@ function renderDoc(doc) {
   const questions = collectQuestions(doc);
   if (questions.length) {
     const answers = el('section', { class: 'doc-answers' }, [
-      el('h2', { text: 'الإجابات النموذجية' }),
+      el('h2', { text: 'الأجوبة من النص' }),
       el('ol', {}, questions.map((question) => el('li', { text: question.answer })))
     ]);
     dom.docView.append(answers);
@@ -1164,7 +1082,7 @@ function renderDoc(doc) {
       el('div', { class: 'doc-terms' }, doc.keyTerms.map((term) =>
         el('div', { class: 'doc-term' }, [
           el('strong', { text: term.term }),
-          el('span', { text: term.gloss || 'مصطلح وارد في المحاضرة' })
+          el('span', { text: term.gloss || 'مصطلح وارد بالملف، ومعناه يتبين من السياق' })
         ])
       ))
     );
@@ -1295,23 +1213,19 @@ function speakSlide(index) {
   const slide = state.slides[index];
   if (!slide || !state.doc) return;
   const narrationPref = state.tts.resolveNarration(dom.narrationSelect.value);
-  if (state.ttsPlan && state.ttsPlan.narration === 'browser') {
-    state.tts.speak(getSlideNarration(slide), state.ttsPlan.voice);
-    return;
-  }
-  if (state.ttsPlan && state.ttsPlan.narration === 'cloud') {
-    try {
+  if (narrationPref !== 'browser') return;
+
+  try {
+    if (state.ttsPlan?.narration === 'browser') {
       if (!state.previewPlayback) {
         state.previewPlayback = state.tts.createPlayback(state.ttsPlan);
       }
       state.previewPlayback.playSlide(index);
-    } catch {
-      /* المعاينة تبقى مرئية */
+      return;
     }
-    return;
-  }
-  if (narrationPref === 'browser' && dom.narrationSelect.value !== 'cloud') {
     state.tts.speak(getSlideNarration(slide), state.ttsInfo?.browser?.voice || null);
+  } catch {
+    /* المعاينة تبقى مرئية حتى لو رفض المتصفح التشغيل */
   }
 }
 
@@ -1436,42 +1350,15 @@ async function ensurePlan() {
   const key = `${preference}:${state.doc.id}:${state.slides.map((slide) => slide.id).join('|')}`;
   if (state.ttsPlan && state.ttsPlanKey === key) return state.ttsPlan;
 
-  if (preference === 'cloud') {
-    if (!settings.ttsConsent) {
-      const ok = await confirmDialog(
-        'سيُرسل نص التعليق فقط (وليس ملف PDF) إلى خدمة Sound of Text لتحويله إلى كلام عربي. يتطلب ذلك اتصالاً بالإنترنت. هل توافق؟',
-        { okLabel: 'أوافق', title: 'التعليق السحابي' }
-      );
-      if (!ok) throw 'TTS_CONSENT';
-      settings.ttsConsent = true;
-    }
-  }
-
   state.preparingPlan = true;
   updateVideoPanel();
-  setText(
-    dom.recordStatus,
-    preference === 'cloud' ? 'جارٍ تجهيز التعليق السحابي…' : 'جارٍ تجهيز التعليق…'
-  );
+  setText(dom.recordStatus, 'جارٍ تجهيز الشرح العربي…');
 
   try {
-    let plan;
-    try {
-      plan = await state.tts.prepare(state.slides, {
-        narration: preference,
-        onProgress: ({ message }) => setText(dom.recordStatus, message)
-      });
-    } catch (error) {
-      if (isAbortError(error)) throw error;
-      if (preference === 'cloud' && state.ttsInfo?.browser?.available) {
-        showAlert('تعذّر تجهيز التعليق السحابي. سيُستخدم صوت المتصفح بدلاً منه.', 'warn', {
-          timeout: 7000
-        });
-        plan = await state.tts.prepare(state.slides, { narration: 'browser' });
-      } else {
-        throw error;
-      }
-    }
+    const plan = await state.tts.prepare(state.slides, {
+      narration: preference,
+      onProgress: ({ message }) => setText(dom.recordStatus, message)
+    });
 
     if (plan.notes?.length) {
       toast(plan.notes[0], 'warn', 6000);
@@ -1492,13 +1379,8 @@ async function ensurePlan() {
     renderSlideList();
     updateSlideUI();
 
-    const used =
-      plan.narration === 'browser'
-        ? 'صوت المتصفح'
-        : plan.narration === 'cloud'
-          ? 'خدمة سحابية'
-          : 'بدون تعليق';
-    setText(dom.recordStatus, `التعليق جاهز: ${used}.`);
+    const used = plan.narration === 'browser' ? 'صوت المتصفح (نطق مباشر)' : 'بدون نطق';
+    setText(dom.recordStatus, `الشرح جاهز: ${used}. ملف WebM راح يكون صامتاً.`);
     return plan;
   } finally {
     state.preparingPlan = false;
@@ -1507,7 +1389,7 @@ async function ensurePlan() {
 }
 
 function updateVideoPanel() {
-  const support = getRecordingSupport(true);
+  const support = getRecordingSupport();
   if (!support.supported) {
     setText(dom.recordSupport, ERROR_MESSAGES.REC_UNSUPPORTED);
     dom.recordSupport.classList.add('is-error-text');
@@ -1516,38 +1398,23 @@ function updateVideoPanel() {
     dom.recordStatusMini.classList.add('is-bad');
   } else {
     const codec = support.mimeType.includes('vp9') ? 'VP9' : support.mimeType.includes('vp8') ? 'VP8' : 'WebM';
-    setText(dom.recordSupport, `MediaRecorder جاهز بصيغة ${codec} + Opus داخل WebM.`);
-    setText(dom.recordStatusMini, 'WebM مدعوم');
+    setText(dom.recordSupport, `MediaRecorder جاهز: فيديو ${codec} داخل WebM، بلا مسار صوتي.`);
+    setText(dom.recordStatusMini, 'WebM صامت');
     dom.recordStatusMini.classList.remove('is-bad');
     dom.recordStatusMini.classList.add('is-ok');
   }
 
   const narration = state.tts.resolveNarration(dom.narrationSelect.value);
-  if (narration === 'browser') {
-    setText(
-      dom.recordAudioNote,
-      'التعليق بصوت المتصفح. لتسجيله داخل الفيديو اختر «صوت التبويب» أو «الميكروفون».'
-    );
-  } else if (narration === 'cloud') {
-    setText(
-      dom.recordAudioNote,
-      'التعليق من الخدمة السحابية. لتسجيله داخل الفيديو اختر «صوت التبويب» أو «الميكروفون».'
-    );
-  } else {
-    setText(dom.recordAudioNote, 'لن يُشغَّل تعليق تلقائي؛ يمكنك التحدث عبر الميكروفون إن أردت.');
-  }
-
-  const capture = state.tts.resolveCapture(dom.captureSelect.value);
-  if (capture === 'tab') {
-    setText(
-      dom.recordCaptureNote,
-      'سيُطلب منك اختيار هذا التبويب وتفعيل «مشاركة صوت التبويب» أثناء بدء التسجيل.'
-    );
-  } else if (capture === 'mic') {
-    setText(dom.recordCaptureNote, 'سيُطلب إذن الميكروفون عند بدء التسجيل.');
-  } else {
-    setText(dom.recordCaptureNote, 'التسجيل سيكون صامتاً (صورة فقط).');
-  }
+  setText(
+    dom.recordAudioNote,
+    narration === 'none'
+      ? 'ما راح يُنطق الشرح تلقائي؛ تقدر تنزّل نص الشرح.'
+      : 'الشرح يُنطق مباشرة بصوت المتصفح أثناء العرض؛ ملف WebM الناتج صامت بلا صوت مُدمج.'
+  );
+  setText(
+    dom.recordCaptureNote,
+    'لا يُطلب التقاط صوت التبويب أو الميكروفون. التسجيل صورة فقط، بصيغة WebM صامتة دائماً.'
+  );
 
   dom.recordStart.disabled =
     !support.supported || !state.slides.length || state.busy || state.recording || state.preparingPlan;
@@ -1559,16 +1426,12 @@ function updateVideoPanel() {
 }
 
 function setRecordingControls(active) {
-  dom.recordStart.disabled = active || !getRecordingSupport(true).supported || !state.slides.length;
+  dom.recordStart.disabled = active || !getRecordingSupport().supported || !state.slides.length;
   dom.recordStop.disabled = !active;
   $$('.mode-tab', dom.modeTabs).forEach((button) => {
     button.disabled = active;
   });
-  $$('.seg-btn', dom.engineGroup).forEach((button) => {
-    button.disabled = active;
-  });
   dom.narrationSelect.disabled = active;
-  dom.captureSelect.disabled = active;
   dom.startBtn.disabled = active || !state.file || !state.fileInfo || state.busy;
   dom.professorBtn.disabled = active || !state.file || !state.fileInfo || state.busy;
 }
@@ -1592,7 +1455,7 @@ function handleRecordingResult(result) {
   setText(dom.recordTime, `${formatClock(result.duration)} / ${formatClock(state.renderer?.duration || result.duration)}`);
   setText(
     dom.recordStatus,
-    `اكتمل التسجيل: ${formatBytes(result.blob.size)}، ${result.hasAudio ? 'مع صوت' : 'بدون صوت'}. الملف: ${result.fileName}`
+    `اكتمل التسجيل الصامت: ${formatBytes(result.blob.size)}. الملف: ${result.fileName}`
   );
 
   toast('اكتمل التسجيل. يمكنك تشغيل الفيديو أو تنزيله.', 'ok', 6500);
@@ -1606,25 +1469,6 @@ async function startRecording() {
     plan = await ensurePlan();
   } catch (error) {
     if (!isAbortError(error)) showAlert(friendlyError(error), 'error');
-    return;
-  }
-
-  const captureKind = state.tts.resolveCapture(dom.captureSelect.value);
-  if (plan.narration !== 'none' && captureKind === 'none') {
-    const ok = await confirmDialog(
-      'مصدر الصوت المختار «بدون صوت»، لذا لن يُسمع التعليق في الفيديو. يمكنك المتابعة بفيديو صامت، أو إلغاء واختيار صوت التبويب أو الميكروفون.',
-      { okLabel: 'متابعة صامت', title: 'تنبيه الصوت' }
-    );
-    if (!ok) return;
-  }
-
-  let capture;
-  try {
-    capture = await state.tts.acquireCapture(captureKind, {
-      onStatus: (message) => setText(dom.recordStatus, message)
-    });
-  } catch (error) {
-    showAlert(friendlyError(error), 'error');
     return;
   }
 
@@ -1652,10 +1496,6 @@ async function startRecording() {
       setText(dom.recordTime, `${formatClock(elapsed)} / ${formatClock(total)}`);
     },
     onStatus: (message) => setText(dom.recordStatus, message),
-    onLevel: (rms) => {
-      dom.recordLevel.style.width = `${Math.round(clamp(rms * 600, 0, 100))}%`;
-    },
-    onWarning: (code) => toast(friendlyError(code), 'warn', 7000),
     onSlide: (index) => {
       state.slideIndex = index;
       state.previewTime = state.renderer.getStartTime(index);
@@ -1667,7 +1507,6 @@ async function startRecording() {
   try {
     const finished = recorder.start({
       plan,
-      capture,
       renderer: state.renderer,
       playback,
       title: state.doc.title,
@@ -1685,8 +1524,6 @@ async function startRecording() {
     state.recording = false;
     state.recorder = null;
     state.recordAbort = null;
-    capture?.stop?.();
-    dom.recordLevel.style.width = '0%';
     setRecordingControls(false);
     updateVideoPanel();
   }
@@ -1707,6 +1544,19 @@ function setDbStatus(text, kind = '') {
   setText(dom.dbStatus, text);
   dom.dbStatus.classList.remove('is-ok', 'is-warn', 'is-bad');
   if (kind) dom.dbStatus.classList.add(`is-${kind}`);
+}
+
+async function refreshCacheStatus() {
+  try {
+    const count = await countCache();
+    setText(dom.cacheStatus, `${arNum(count)} نتيجة محفوظة`);
+    dom.cacheStatus.classList.remove('is-warn', 'is-bad');
+    dom.cacheStatus.classList.add('is-ok');
+  } catch {
+    setText(dom.cacheStatus, 'غير متاح');
+    dom.cacheStatus.classList.remove('is-ok');
+    dom.cacheStatus.classList.add('is-warn');
+  }
 }
 
 async function refreshHistory() {
@@ -1903,64 +1753,11 @@ function bindEvents() {
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
-  dom.engineGroup.addEventListener('click', (event) => {
-    const button = event.target.closest('.seg-btn');
-    if (button) setEngine(button.dataset.engine);
-  });
-
-  dom.cloudConsent.addEventListener('change', () => {
-    settings.cloudConsent = dom.cloudConsent.checked;
-  });
-
-  dom.ollamaUrl.addEventListener('change', () => {
-    settings.ollamaBase = dom.ollamaUrl.value.trim();
-  });
-  dom.ollamaModel.addEventListener('change', () => {
-    settings.ollamaModel = dom.ollamaModel.value.trim();
-  });
-  dom.probeOllama.addEventListener('click', async () => {
-    const original = dom.probeOllama.textContent;
-    const baseUrl = dom.ollamaUrl.value.trim();
-    const model = dom.ollamaModel.value.trim();
-    settings.ollamaBase = baseUrl;
-    settings.ollamaModel = model;
-    dom.probeOllama.disabled = true;
-    dom.probeOllama.textContent = 'جارٍ الفحص…';
-    try {
-      const result = await probeOllama({ baseUrl });
-      clear(dom.ollamaModels);
-      for (const name of result.models) dom.ollamaModels.append(el('option', { value: name }));
-      if (result.model && (!model || !result.models.includes(model))) {
-        dom.ollamaModel.value = result.model;
-        settings.ollamaModel = result.model;
-      }
-      const names = result.models.slice(0, 5).join('، ');
-      setText(
-        dom.ollamaHint,
-        result.models.length
-          ? `النماذج المتاحة: ${names}${result.models.length > 5 ? '…' : ''}`
-          : 'الاتصال ناجح، لكن لا توجد نماذج محمّلة. نزّل نموذجاً مثل ollama pull llama3.2.'
-      );
-      toast('تم الاتصال بـ Ollama بنجاح.', 'ok');
-    } catch (error) {
-      setText(dom.ollamaHint, friendlyError(error));
-      showAlert(friendlyError(error), 'warn', { timeout: 8000 });
-    } finally {
-      dom.probeOllama.disabled = false;
-      dom.probeOllama.textContent = original;
-    }
-  });
-
   dom.narrationSelect.addEventListener('change', () => {
     settings.narration = dom.narrationSelect.value;
     state.ttsPlan = null;
     state.ttsPlanKey = '';
     state.previewPlayback = null;
-    syncOptions();
-  });
-
-  dom.captureSelect.addEventListener('change', () => {
-    settings.capture = dom.captureSelect.value;
     syncOptions();
   });
 
@@ -2087,7 +1884,7 @@ function bindEvents() {
       `المحرك: ${ENGINE_LABELS[state.doc.engine] || ENGINE_LABELS.local}`,
       `عدد الشرائح: ${arNum(state.slides.length)}`,
       '',
-      'نص التعليق موزّعاً على أزمنة ظهور الشرائح:',
+      'نص الشرح العربي موزّعاً على أزمنة ظهور الشرائح:',
       ''
     ];
     timeline.forEach((entry, index) => {
@@ -2096,10 +1893,10 @@ function bindEvents() {
         `## ${arNum(index + 1)}. ${SLIDE_TYPE_LABELS[entry.type] || entry.type} — ${formatClock(entry.start)}`
       );
       lines.push(entry.title || slide.title || '');
-      lines.push(`التعليق: ${getSlideNarration(slide)}`);
+      lines.push(`الشرح: ${getSlideNarration(slide)}`);
       lines.push('');
     });
-    const fileName = `${sanitizeFileName(state.doc.title || 'محاضرة')}-نص-التعليق.txt`;
+    const fileName = `${sanitizeFileName(state.doc.title || 'محاضرة')}-نص-الشرح.txt`;
     downloadText(lines.join('\n'), fileName, 'text/plain;charset=utf-8');
     toast(`تم تنزيل ${fileName}`, 'ok');
   });
@@ -2165,19 +1962,18 @@ function bindEvents() {
     if (state.confirmResolve) resolveConfirm(false);
   });
 
-  dom.probeCloud.addEventListener('click', async () => {
-    const original = dom.probeCloud.textContent;
-    dom.probeCloud.disabled = true;
-    dom.probeCloud.textContent = 'جارٍ الفحص…';
+  dom.clearCache.addEventListener('click', async () => {
+    const ok = await confirmDialog('سيُفرَّغ كاش النتائج المحفوظة على هذا الجهاز. سجل المحاضرات سيبقى كما هو. هل تريد المتابعة؟', {
+      okLabel: 'تفريغ الكاش',
+      title: 'تفريغ الكاش'
+    });
+    if (!ok) return;
     try {
-      const result = await probeCloud();
-      toast(
-        result.ok ? `المحرك السحابي متاح (${result.status}).` : 'المحرك السحابي غير متاح حالياً.',
-        result.ok ? 'ok' : 'warn'
-      );
-    } finally {
-      dom.probeCloud.disabled = false;
-      dom.probeCloud.textContent = original;
+      await clearCache();
+      await refreshCacheStatus();
+      toast('تم تفريغ كاش النتائج. ستُعاد المعالجة عند تشغيل نفس الملف.', 'ok');
+    } catch (error) {
+      showAlert(friendlyError(error), 'error');
     }
   });
 
@@ -2187,15 +1983,6 @@ function bindEvents() {
   motionQuery?.addEventListener?.('change', (event) => {
     state.reducedMotion = event.matches;
     state.renderer.setReducedMotion(state.reducedMotion);
-  });
-
-  window.addEventListener('online', () => {
-    toast('تم استعادة الاتصال بالإنترنت.', 'ok');
-    syncOptions();
-  });
-  window.addEventListener('offline', () => {
-    toast('لا يوجد اتصال بالإنترنت. سيعمل المحرك المحلي.', 'warn');
-    syncOptions();
   });
 
   window.addEventListener('beforeunload', (event) => {
@@ -2216,7 +2003,6 @@ async function init() {
   renderModeTabs();
   renderSelects();
   updateSourceLink();
-  setEngine(state.engine);
   resetStages();
   updateStartState();
 
@@ -2244,17 +2030,12 @@ async function init() {
   } catch (error) {
     setDbStatus(friendlyError(error), 'warn');
   }
+  await refreshCacheStatus();
 
   try {
     applyTtsInfo(await state.tts.detect());
   } catch {
-    applyTtsInfo({
-      browser: { available: false, arabic: false, voice: null },
-      cloud: { available: true },
-      tab: { available: false },
-      mic: { available: false },
-      silent: { available: true }
-    });
+    applyTtsInfo({ browser: { available: false, arabic: false, voice: null } });
   }
 
   try {

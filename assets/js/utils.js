@@ -2,7 +2,7 @@
  * utils.js — أدوات مشتركة: DOM آمن، نصوص عربية، تنزيلات، تخزين محلي، أخطاء مفهومة.
  */
 
-import { DB, ERROR_MESSAGES, LIMITS, OLLAMA, STORAGE_KEYS } from './config.js';
+import { DB, ERROR_MESSAGES, LIMITS, STORAGE_KEYS } from './config.js';
 
 /* ------------------------------------------------------------------ */
 /* DOM آمن                                                             */
@@ -437,12 +437,6 @@ export const settings = {
   set mode(value) {
     saveSetting(STORAGE_KEYS.mode, value);
   },
-  get engine() {
-    return loadSetting(STORAGE_KEYS.engine, 'local');
-  },
-  set engine(value) {
-    saveSetting(STORAGE_KEYS.engine, value);
-  },
   get motion() {
     return loadSetting(STORAGE_KEYS.motion, 'auto');
   },
@@ -455,36 +449,6 @@ export const settings = {
   set narration(value) {
     saveSetting(STORAGE_KEYS.narration, value);
   },
-  get capture() {
-    return loadSetting(STORAGE_KEYS.capture, 'auto');
-  },
-  set capture(value) {
-    saveSetting(STORAGE_KEYS.capture, value);
-  },
-  get cloudConsent() {
-    return loadSetting(STORAGE_KEYS.cloudConsent, false);
-  },
-  set cloudConsent(value) {
-    saveSetting(STORAGE_KEYS.cloudConsent, Boolean(value));
-  },
-  get ttsConsent() {
-    return loadSetting(STORAGE_KEYS.ttsConsent, false);
-  },
-  set ttsConsent(value) {
-    saveSetting(STORAGE_KEYS.ttsConsent, Boolean(value));
-  },
-  get ollamaBase() {
-    return loadSetting(STORAGE_KEYS.ollamaBase, OLLAMA.defaultBase);
-  },
-  set ollamaBase(value) {
-    saveSetting(STORAGE_KEYS.ollamaBase, String(value || '').trim());
-  },
-  get ollamaModel() {
-    return loadSetting(STORAGE_KEYS.ollamaModel, OLLAMA.defaultModel);
-  },
-  set ollamaModel(value) {
-    saveSetting(STORAGE_KEYS.ollamaModel, String(value || '').trim());
-  }
 };
 
 /* ------------------------------------------------------------------ */
@@ -513,10 +477,16 @@ export function openDB() {
     }
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (!database.objectStoreNames.contains(DB.store)) {
-        const store = database.createObjectStore(DB.store, { keyPath: 'id' });
-        store.createIndex('createdAt', 'createdAt');
-        store.createIndex('mode', 'mode');
+      const tx = request.transaction;
+      const history = database.objectStoreNames.contains(DB.store)
+        ? tx.objectStore(DB.store)
+        : database.createObjectStore(DB.store, { keyPath: 'id' });
+      if (!history.indexNames.contains('createdAt')) history.createIndex('createdAt', 'createdAt');
+      if (!history.indexNames.contains('mode')) history.createIndex('mode', 'mode');
+      if (!history.indexNames.contains('dedupeKey')) history.createIndex('dedupeKey', 'dedupeKey');
+      if (!database.objectStoreNames.contains(DB.cacheStore)) {
+        const cache = database.createObjectStore(DB.cacheStore, { keyPath: 'key' });
+        cache.createIndex('createdAt', 'createdAt');
       }
     };
     request.onsuccess = () => {
@@ -552,12 +522,112 @@ function dbRequest(request) {
   });
 }
 
+/** تجزئة نصية ثابتة لمفاتيح الكاش، دون إرسال أي شيء إلى الشبكة. */
+export async function hashCacheKey(value) {
+  const text = String(value ?? '');
+  if (globalThis.crypto?.subtle && typeof TextEncoder !== 'undefined') {
+    try {
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      /* نستخدم البديل البسيط أدناه */
+    }
+  }
+  let left = 0x811c9dc5;
+  let right = 0x01000193;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    left = Math.imul(left ^ code, 0x01000193) >>> 0;
+    right = Math.imul(right + code + index, 0x85ebca6b) >>> 0;
+  }
+  return `fallback-${left.toString(16)}-${right.toString(16)}`;
+}
+
+/** قراءة قيمة من كاش النتائج المحلي. */
+export async function getCache(key) {
+  try {
+    const database = await openDB();
+    const tx = database.transaction(DB.cacheStore, 'readonly');
+    const record = await dbRequest(tx.objectStore(DB.cacheStore).get(String(key)));
+    return record?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** حفظ قيمة في كاش النتائج مع تحديد عدد العناصر تلقائياً. */
+export async function setCache(key, value) {
+  const database = await openDB();
+  const now = new Date().toISOString();
+  const tx = database.transaction(DB.cacheStore, 'readwrite');
+  await dbRequest(
+    tx.objectStore(DB.cacheStore).put({
+      key: String(key),
+      value,
+      createdAt: now
+    })
+  );
+  await new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(Object.assign(new Error('DB_CACHE_FAILED'), { code: 'DB_FAILED' }));
+  });
+
+  try {
+    const read = database.transaction(DB.cacheStore, 'readonly');
+    const entries = await dbRequest(read.objectStore(DB.cacheStore).getAll());
+    const extra = entries
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .slice(0, Math.max(0, entries.length - LIMITS.maxCachedDocs));
+    if (extra.length) {
+      const clean = database.transaction(DB.cacheStore, 'readwrite');
+      for (const entry of extra) clean.objectStore(DB.cacheStore).delete(entry.key);
+      await new Promise((resolve) => {
+        clean.oncomplete = () => resolve();
+        clean.onerror = () => resolve();
+      });
+    }
+  } catch {
+    /* التنظيف اختياري ولا يفشل الحفظ */
+  }
+  return true;
+}
+
+/** مسح كاش النتائج فقط، مع الإبقاء على سجل المحاضرات. */
+export async function clearCache() {
+  const database = await openDB();
+  const tx = database.transaction(DB.cacheStore, 'readwrite');
+  await dbRequest(tx.objectStore(DB.cacheStore).clear());
+  await new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(Object.assign(new Error('DB_CACHE_CLEAR_FAILED'), { code: 'DB_FAILED' }));
+  });
+}
+
+/** عدد عناصر كاش النتائج. */
+export async function countCache() {
+  try {
+    const database = await openDB();
+    const tx = database.transaction(DB.cacheStore, 'readonly');
+    return await dbRequest(tx.objectStore(DB.cacheStore).count());
+  } catch {
+    return 0;
+  }
+}
+
 export async function saveLecture(doc) {
   const database = await openDB();
   const now = new Date().toISOString();
+  const dedupeKey = String(doc.dedupeKey || '');
+  let previous = null;
+  if (dedupeKey) {
+    const lookup = database.transaction(DB.store, 'readonly');
+    previous = await dbRequest(lookup.objectStore(DB.store).index('dedupeKey').get(dedupeKey));
+  }
   const record = {
-    id: doc.id || uid('lec'),
-    createdAt: doc.createdAt || now,
+    id: previous?.id || doc.id || uid('lec'),
+    createdAt: previous?.createdAt || doc.createdAt || now,
     updatedAt: now,
     title: doc.title || 'محاضرة بدون عنوان',
     mode: doc.mode || 'summary',
@@ -565,8 +635,13 @@ export async function saveLecture(doc) {
     pages: doc.source?.pages || 0,
     chars: doc.source?.chars || 0,
     fileName: doc.source?.fileName || '',
+    dedupeKey,
     doc
   };
+  if (doc && typeof doc === 'object') {
+    doc.id = record.id;
+    doc.createdAt = record.createdAt;
+  }
   const tx = database.transaction(DB.store, 'readwrite');
   await dbRequest(tx.objectStore(DB.store).put(record));
   await new Promise((resolve, reject) => {
@@ -647,10 +722,10 @@ export function friendlyError(error) {
   if (error.code && ERROR_MESSAGES[error.code]) return ERROR_MESSAGES[error.code];
   if (error.name === 'AbortError') return ERROR_MESSAGES.CANCELLED;
   if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
-    return ERROR_MESSAGES.REC_PERMISSION;
+    return ERROR_MESSAGES.REC_FAILED;
   }
   if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-    return ERROR_MESSAGES.REC_NO_AUDIO;
+    return ERROR_MESSAGES.REC_FAILED;
   }
   if (error.name === 'NotSupportedError') return ERROR_MESSAGES.REC_UNSUPPORTED;
   if (error instanceof TypeError) return ERROR_MESSAGES.NETWORK;

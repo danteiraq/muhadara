@@ -1,12 +1,15 @@
 /**
- * recorder.js — تسجيل Canvas + صوت عبر MediaRecorder في WebM.
- * يتحقق من دعم الصيغة قبل البدء، ويراقب مستوى الصوت، ويوفر إيقافاً وتنزيلاً.
+ * recorder.js — تسجيل صامت لشرائح Canvas في WebM عبر MediaRecorder.
+ *
+ * لا يوجد التقاط لصوت التبويب أو الميكروفون، ولا مسار صوتي في الملف الناتج.
+ * التعليق يُنطق مباشرة في المتصفح أثناء التسجيل عبر playback المُمرَّر من
+ * tts.js، وهذا موصوف صراحةً في الواجهة؛ لا يُدعى أن الصوت مُدمج في الفيديو.
  */
 
-import { LIMITS, SLIDE, VIDEO_MIME_CANDIDATES } from './config.js';
+import { SLIDE, VIDEO_MIME_CANDIDATES } from './config.js';
 import { abortError, clamp, codedError, dateStamp, sanitizeFileName } from './utils.js';
 
-export function getRecordingSupport(hasAudio = true) {
+export function getRecordingSupport() {
   if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
     return { supported: false, mimeType: '', candidates: [], reason: 'NO_MEDIARECORDER' };
   }
@@ -17,18 +20,9 @@ export function getRecordingSupport(hasAudio = true) {
       return false;
     }
   });
-  let mimeType = candidates[0] || '';
-  if (hasAudio) {
-    mimeType =
-      candidates.find((type) => type.includes('opus')) ||
-      candidates.find((type) => type === 'video/webm') ||
-      mimeType;
-  } else {
-    mimeType = candidates.find((type) => !type.includes('opus')) || mimeType;
-  }
   return {
     supported: candidates.length > 0,
-    mimeType,
+    mimeType: candidates[0] || '',
     candidates,
     reason: candidates.length ? '' : 'NO_WEBM'
   };
@@ -40,19 +34,14 @@ function buildFileName(title) {
 }
 
 export class VideoRecorder {
-  constructor({ canvas, onProgress, onStatus, onLevel, onWarning, onSlide } = {}) {
+  constructor({ canvas, onProgress, onStatus, onSlide } = {}) {
     this.canvas = canvas;
     this.onProgress = onProgress || (() => {});
     this.onStatus = onStatus || (() => {});
-    this.onLevel = onLevel || (() => {});
-    this.onWarning = onWarning || (() => {});
     this.onSlide = onSlide || (() => {});
     this.recorder = null;
-    this.stream = null;
     this.canvasStream = null;
-    this.audioContext = null;
-    this.analyser = null;
-    this.levelTimer = null;
+    this.stream = null;
     this.rafId = null;
     this.chunks = [];
     this.active = false;
@@ -63,26 +52,17 @@ export class VideoRecorder {
     this.totalDuration = 0;
     this.currentIndex = -1;
     this.playback = null;
-    this.lastSilentWarning = 0;
     this.visibilityHandler = null;
     this.resolveStart = null;
     this.rejectStart = null;
   }
 
-  async start({
-    plan,
-    capture = null,
-    renderer,
-    playback = null,
-    title = 'محاضرة',
-    signal
-  }) {
+  start({ plan, renderer, playback = null, title = 'محاضرة', signal } = {}) {
     if (this.active) throw codedError('REC_FAILED');
     if (!this.canvas || !renderer) throw codedError('REC_FAILED');
     if (!plan?.slides?.length) throw codedError('REC_FAILED');
 
-    const audioTracks = capture?.stream?.getAudioTracks?.() || [];
-    const support = getRecordingSupport(audioTracks.length > 0);
+    const support = getRecordingSupport();
     if (!support.supported) throw codedError('REC_UNSUPPORTED');
 
     this.active = false;
@@ -99,20 +79,18 @@ export class VideoRecorder {
     this.canvasStream = this.canvas.captureStream(SLIDE.fps);
     const videoTracks = this.canvasStream.getVideoTracks();
     if (!videoTracks.length) {
-      this.active = false;
+      this.cleanupTracks();
       throw codedError('REC_FAILED');
     }
-    this.stream = new MediaStream([...videoTracks, ...audioTracks]);
+    this.stream = new MediaStream(videoTracks);
 
     try {
       this.recorder = new MediaRecorder(this.stream, {
         mimeType: support.mimeType,
-        videoBitsPerSecond: SLIDE.videoBitsPerSecond,
-        audioBitsPerSecond: SLIDE.audioBitsPerSecond
+        videoBitsPerSecond: SLIDE.videoBitsPerSecond
       });
     } catch {
       this.cleanupTracks();
-      this.active = false;
       throw codedError('REC_UNSUPPORTED');
     }
 
@@ -124,9 +102,7 @@ export class VideoRecorder {
     this.recorder.addEventListener('dataavailable', (event) => {
       if (event.data && event.data.size > 0) this.chunks.push(event.data);
     });
-    this.recorder.addEventListener('error', () => {
-      this.fail(codedError('REC_FAILED'));
-    });
+    this.recorder.addEventListener('error', () => this.fail(codedError('REC_FAILED')));
     this.recorder.addEventListener('stop', () => {
       const blob = new Blob(this.chunks, { type: support.mimeType });
       const duration = clamp(
@@ -139,19 +115,12 @@ export class VideoRecorder {
         mimeType: support.mimeType,
         duration,
         fileName: buildFileName(title),
-        hasAudio: audioTracks.length > 0
+        hasAudio: false
       };
       this.cleanup();
-      if (this.cancelled) {
-        this.rejectStart?.(codedError('REC_CANCELLED'));
-      } else {
-        this.resolveStart?.(result);
-      }
+      if (this.cancelled) this.rejectStart?.(codedError('REC_CANCELLED'));
+      else this.resolveStart?.(result);
     });
-
-    if (audioTracks.length) {
-      this.setupLevelMonitor(capture.stream);
-    }
 
     renderer.drawAt(0);
     this.recorder.start(1000);
@@ -159,16 +128,15 @@ export class VideoRecorder {
     this.active = true;
 
     if (signal) {
-      if (signal.aborted) {
-        this.cancel();
-      } else {
-        signal.addEventListener('abort', () => this.cancel(), { once: true });
-      }
+      if (signal.aborted) this.cancel();
+      else signal.addEventListener('abort', () => this.cancel(), { once: true });
     }
 
     this.visibilityHandler = () => {
       if (document.visibilityState === 'hidden' && this.active) {
-        this.onWarning('REC_VISIBILITY');
+        this.onStatus('أُوقف العرض مؤقتاً لأن التبويب غير مرئي؛ أبقِه مرئياً لإكمال التسجيل.');
+      } else if (this.active) {
+        this.onStatus('جارٍ التسجيل… التعليق يُنطق مباشرة، والملف صامت.');
       }
     };
     document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -179,41 +147,6 @@ export class VideoRecorder {
     this.tick();
 
     return stopped;
-  }
-
-  setupLevelMonitor(stream) {
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      this.audioContext = new AudioContextClass();
-      const source = this.audioContext.createMediaStreamSource(stream);
-      this.analyser = this.audioContext.createAnalyser();
-      this.analyser.fftSize = 1024;
-      source.connect(this.analyser);
-      this.audioContext.resume?.().catch(() => {});
-      const buffer = new Float32Array(this.analyser.fftSize);
-      let silentSince = 0;
-      this.levelTimer = setInterval(() => {
-        if (!this.analyser) return;
-        this.analyser.getFloatTimeDomainData(buffer);
-        let sum = 0;
-        for (const sample of buffer) sum += sample * sample;
-        const rms = Math.sqrt(sum / buffer.length);
-        this.onLevel(rms);
-        const now = performance.now();
-        if (rms < 0.0025) {
-          if (!silentSince) silentSince = now;
-          if (now - silentSince > 4200 && now - this.lastSilentWarning > 9000) {
-            this.lastSilentWarning = now;
-            this.onWarning('REC_SILENT');
-          }
-        } else {
-          silentSince = 0;
-        }
-      }, 120);
-    } catch {
-      /* المراقبة اختيارية */
-    }
   }
 
   tick() {
@@ -231,16 +164,12 @@ export class VideoRecorder {
     if (index !== this.currentIndex) {
       this.currentIndex = index;
       this.playback?.playSlide?.(index);
-      this.onSlide?.(index);
+      this.onSlide(index);
       this.onStatus(`الشريحة ${index + 1} من ${plan.slides.length}`);
     }
 
     const total = this.totalDuration || 1;
-    this.onProgress({
-      elapsed,
-      total,
-      ratio: clamp(elapsed / total, 0, 1)
-    });
+    this.onProgress({ elapsed, total, ratio: clamp(elapsed / total, 0, 1) });
 
     if (this.stopRequested || elapsed >= total + 0.8) {
       this.finish();
@@ -249,38 +178,10 @@ export class VideoRecorder {
     this.rafId = requestAnimationFrame(() => this.tick());
   }
 
-  attachRenderer(renderer, plan) {
-    this.renderer = renderer;
-    this.plan = plan;
-  }
-
-  finish() {
-    if (!this.active || this.finishing) return;
-    this.finishing = true;
-    this.stopRequested = false;
-    try {
-      this.playback?.stop?.();
-    } catch {
-      /* ignore */
-    }
-    try {
-      if (this.recorder && this.recorder.state !== 'inactive') {
-        this.recorder.stop();
-      } else {
-        this.cleanup();
-        this.rejectStart?.(codedError('REC_FAILED'));
-      }
-    } catch {
-      this.cleanup();
-      this.rejectStart?.(codedError('REC_FAILED'));
-    }
-  }
-
   stop() {
     if (!this.active) return;
     this.stopRequested = true;
     if (this.recorder?.state === 'recording') {
-      // يُترك الإنهاء لحلقة الرسم لتُغلق آخر إطار، ثم finish().
       this.onStatus('جارٍ إنهاء التسجيل…');
     }
   }
@@ -291,15 +192,9 @@ export class VideoRecorder {
     this.active = false;
     this.stopRequested = false;
     this.chunks = [];
+    this.stopPlayback();
     try {
-      this.playback?.stop?.();
-    } catch {
-      /* ignore */
-    }
-    try {
-      if (this.recorder && this.recorder.state !== 'inactive') {
-        this.recorder.stop();
-      }
+      if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
     } catch {
       /* ignore */
     }
@@ -307,14 +202,27 @@ export class VideoRecorder {
     this.rejectStart?.(abortError());
   }
 
+  finish() {
+    if (!this.active || this.finishing) return;
+    this.finishing = true;
+    this.stopRequested = false;
+    this.stopPlayback();
+    try {
+      if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
+      else {
+        this.cleanup();
+        this.rejectStart?.(codedError('REC_FAILED'));
+      }
+    } catch {
+      this.cleanup();
+      this.rejectStart?.(codedError('REC_FAILED'));
+    }
+  }
+
   fail(error) {
     if (!this.active) return;
     this.active = false;
-    try {
-      this.playback?.stop?.();
-    } catch {
-      /* ignore */
-    }
+    this.stopPlayback();
     try {
       if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
     } catch {
@@ -324,27 +232,24 @@ export class VideoRecorder {
     this.rejectStart?.(error);
   }
 
+  stopPlayback() {
+    try {
+      this.playback?.stop?.();
+    } catch {
+      /* ignore */
+    }
+  }
+
   cleanup() {
     this.active = false;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    if (this.levelTimer) {
-      clearInterval(this.levelTimer);
-      this.levelTimer = null;
-    }
     if (this.visibilityHandler) {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
       this.visibilityHandler = null;
     }
-    try {
-      this.audioContext?.close();
-    } catch {
-      /* ignore */
-    }
-    this.audioContext = null;
-    this.analyser = null;
     this.cleanupTracks();
     this.recorder = null;
     this.playback = null;

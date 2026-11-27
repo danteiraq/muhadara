@@ -10,7 +10,7 @@
  *  - الطلبات السحابية (نصوص/تعليق صوتي): تمر عبر الشبكة فقط، ولا تُخزّن أبداً.
  */
 
-const CACHE_NAME = 'muhadara-b2d5e5a399';
+const CACHE_NAME = 'muhadara-8048b61070';
 const PRECACHE = [
   
   "./assets/css/styles.8e58c41c4f.css",
@@ -20,7 +20,7 @@ const PRECACHE = [
 "./assets/icon-512.png",
 "./assets/icon-maskable-512.png",
 "./assets/icon.svg",
-"./assets/js/app.e6dff7a2ec.js",
+"./assets/js/app.5ed0466c7e.js",
 "./assets/js/pdf-worker.7f4519e880.js",
 "./assets/vendor/pdf.min.mjs",
 "./assets/vendor/pdf.worker.min.mjs",
