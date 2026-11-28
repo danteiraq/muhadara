@@ -190,6 +190,7 @@ function obfuscate(code) {
     log: false,
     renameGlobals: false,
     rotateStringArray: true,
+    seed: 'muhadara-2026',
     selfDefending: false,
     stringArray: true,
     stringArrayEncoding: ['base64'],
